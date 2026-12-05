@@ -59,7 +59,7 @@ const $ = (s) => document.querySelector(s);
 const BASE = "./minca/";
 // Verzia stránky. Ak telefón drží v pamäti staršiu stránku, sám si načíta novú
 // (inak by starý súbor markera nepoznal novo vytlačený pracovný list).
-const VERZIA = "9";
+const VERZIA = "10";
 $("#cisloVerzie").textContent = VERZIA;
 try {
   const v = await fetch(BASE + "verzia.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
