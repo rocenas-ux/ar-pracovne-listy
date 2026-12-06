@@ -64,7 +64,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "3";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
+const SABLONA = "4";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
 const id = (new URLSearchParams(location.search).get("id") || "").replace(/[^a-z0-9_-]/gi, "");
 const BASE = `./${id}/`;
 
@@ -234,6 +234,54 @@ function pripravSnimanie(renderer, video, kresba, preGltf) {
   return { textura: rtVysledok.texture, krok, znova };
 }
 
+// ---------------- zahmlenie papiera pod animáciou ----------------
+// Polopriehľadná rozmazaná vrstva priamo na papieri (z obrazu kamery): kresbu pod animáciou mierne
+// zakryje, aby vynikla animácia. Okraje sú mäkké. Nastavenie: cfg.zahmlenie
+//   { rozmazanie: polomer v px obrazovky, zosvetlenie: 0–1 (podiel bielej), kryt: 0–1, okraj: 0–0.5,
+//     stred/sirka/vyska: oblasť (predvolene oblasť kresby, o rezervu väčšia) }
+function pripravZahmlenie(renderer, video, z, kresba, kotvy) {
+  const k = kresba || {};
+  const rez = z.rezerva ?? 0.06;
+  const sirka = z.sirka ?? ((k.sirka ?? (k.polomer ?? 0.4) * 2) + rez), vyska = z.vyska ?? ((k.vyska ?? (k.polomer ?? 0.4) * 2) + rez);
+  const stred = z.stred ?? k.stred ?? [0, 0];
+  const vt = new THREE.VideoTexture(video); vt.colorSpace = THREE.NoColorSpace;
+  const u = {
+    map: { value: vt }, res: { value: new THREE.Vector2(1, 1) }, lt: { value: new THREE.Vector2() }, dwh: { value: new THREE.Vector2(1, 1) },
+    dpr: { value: renderer.getPixelRatio() }, r: { value: z.rozmazanie ?? 14 }, biela: { value: z.zosvetlenie ?? 0.3 },
+    kryt: { value: z.kryt ?? 0.85 }, okraj: { value: z.okraj ?? 0.12 }, pomer: { value: vyska / sirka },
+  };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, depthTest: true,   // model nad papierom ho zakryje
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform sampler2D map; uniform vec2 res, lt, dwh; uniform float dpr, r, biela, kryt, okraj, pomer; varying vec2 vUv;
+      vec3 vzorka(vec2 css){ return texture2D(map, vec2((css.x - lt.x) / dwh.x, 1.0 - (css.y - lt.y) / dwh.y)).rgb; }
+      void main(){
+        vec2 css = vec2(gl_FragCoord.x / dpr, res.y - gl_FragCoord.y / dpr);
+        vec3 c = vzorka(css); float w = 1.0;
+        for (int i = 1; i <= 3; i++) for (int j = 0; j < 10; j++) {
+          float a = 6.2831853 * (float(j) + 0.5 * float(i)) / 10.0, q = r * float(i) / 3.0;
+          float v = 1.0 - 0.25 * float(i); c += vzorka(css + q * vec2(cos(a), sin(a))) * v; w += v;
+        }
+        c = mix(c / w, vec3(1.0), biela);
+        vec2 d = min(vUv, 1.0 - vUv); d.y /= 1.0; float e = min(d.x, d.y * pomer);
+        gl_FragColor = vec4(c, kryt * smoothstep(0.0, okraj, e));
+      }`,
+  });
+  const geo = new THREE.PlaneGeometry(sirka, vyska);
+  for (const kv of kotvy) {
+    const m = new THREE.Mesh(geo, mat); m.renderOrder = -1;
+    m.position.set(stred[0], stred[1], 0.001);
+    kv.group.add(m);
+  }
+  function aktualizuj(kontajner) {
+    const cw = kontajner.clientWidth, ch = kontajner.clientHeight;
+    u.res.value.set(cw, ch); u.dpr.value = renderer.getPixelRatio();
+    u.lt.value.set(parseFloat(video.style.left) || 0, parseFloat(video.style.top) || 0);
+    u.dwh.value.set(parseFloat(video.style.width) || cw, parseFloat(video.style.height) || ch);
+  }
+  return { aktualizuj };
+}
+
 // ---------------- obsah: 3D model alebo 2D animácia ----------------
 const pct = (e) => { if (e.total) $("#pct").textContent = Math.round((e.loaded / e.total) * 100) + " %"; };
 async function nacitajObsah() {
@@ -328,6 +376,7 @@ async function start() {
       kotvy[i].group.add(stojan);
       return { stojan, telo, mixer, plocha, kotva: kotvy[i] };
     });
+    const zahmlenie = cfg.zahmlenie ? pripravZahmlenie(renderer, mindar.video, cfg.zahmlenie, cfg.kresba, kotvy) : null;
 
     $("#start").style.display = "none";
     const hint = $("#hint"); hint.hidden = false; hint.textContent = T.hlaska;
@@ -383,6 +432,7 @@ async function start() {
     renderer.setAnimationLoop(() => {
       const dt = Math.min(hodiny.getDelta(), 0.1), t = hodiny.elapsedTime;
       if (viditelnych) odNajdenia += dt;
+      if (zahmlenie) zahmlenie.aktualizuj($("#ar"));
       if (snimanie && aktivna) {
         const st = snimanie.krok(aktivna.kotva.group, camera, $("#ar"));
         if (st < 1) hint.textContent = st === 0 ? T.kresbaCakaj : `Načítavam tvoju kresbu… ${Math.round(st * 100)} %`;
