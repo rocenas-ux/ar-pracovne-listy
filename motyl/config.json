@@ -1,6 +1,6 @@
 {
  "nazov": "Môj motýľ",
- "verzia": "6",
+ "verzia": "7",
  "uvod": "Vyfarbi krídla svojho motýľa. Potom naň namier telefón – vyletí z papiera!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -60,10 +60,7 @@
   "pozadiePocasReci": 0.22,
   "pozadieStale": true
  },
- "zahmlenie": {
-  "rozmazanie": 14,
-  "zosvetlenie": 0.3,
-  "kryt": 0.85,
-  "okraj": 0.12
+ "podklad": {
+  "obrazok": "podklad.jpg"
  }
 }
