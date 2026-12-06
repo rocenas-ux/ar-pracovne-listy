@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>AR pracovný list</title>
+<!--
+  Univerzálna AR stránka pre pracovné listy (MindAR + three.js).
+  Použitie:  ar.html?id=<priečinok listu>   napr. ar.html?id=vcela
+  Všetko o konkrétnom liste je v <priečinok>/config.json (popis polí je v SKILL.md).
+  Podporuje: 3D model (.glb, aj s animáciami z Blendera), 2D animáciu (sprite sheet),
+  prenos detskej kresby z papiera na materiál modelu, rozprávanie a zvukovú kulisu,
+  viac markerov, automatické načítanie novej verzie.
+-->
+<style>
+  :root { --hlavna:#2E3D59; --akcent:#FF6201; --text:#fff; }
+  html,body { margin:0; height:100%; background:#000; font-family:"Trebuchet MS","Nunito",sans-serif; overflow:hidden; }
+  #ar { position:fixed; inset:0; }
+  #start { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center;
+           gap:16px; background:var(--hlavna); color:var(--text); text-align:center; padding:24px; box-sizing:border-box; }
+  #start h1 { margin:0; font-size:32px; line-height:1.1; }
+  #start p { margin:0; font-size:18px; max-width:360px; }
+  button { font:inherit; font-size:21px; font-weight:800; border:0; border-radius:999px; padding:15px 32px; background:var(--akcent); color:#fff; cursor:pointer; }
+  button.svetle { background:#fff; color:#2E3D59; font-size:16px; padding:10px 18px; }
+  #nacitavam { display:none; font-size:17px; }
+  #chyba { color:#ffe1e1; font-size:15px; max-width:340px; }
+  .panel { position:fixed; left:50%; transform:translateX(-50%); bottom:22px; z-index:20; width:min(88vw,420px); box-sizing:border-box;
+           background:rgba(30,40,60,.9); color:#fff; border-radius:20px; padding:12px 18px; text-align:center; font-size:17px; }
+  .panel.najdene { background:var(--akcent); }
+  #ovladanie { position:fixed; top:14px; right:14px; z-index:25; display:flex; gap:8px; }
+  #znovaKresba { position:fixed; left:50%; transform:translateX(-50%); bottom:84px; z-index:25; font-size:16px; padding:10px 20px; }
+  #krok { position:fixed; left:14px; top:14px; z-index:25; font-size:16px; padding:10px 18px; }
+  .mindar-ui-overlay { display:none !important; }
+  small { opacity:.6; font-size:12px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div id="start">
+  <h1 id="titul">Rozšírená realita</h1>
+  <p id="uvod">Polož pracovný list na lavicu, ťukni na tlačidlo a namier kameru na obrázok.</p>
+  <p id="zvukTip" hidden>Zapni zvuk. Na iPhone vypni tichý režim.</p>
+  <button id="spusti">📷 Spustiť kameru</button>
+  <div id="nacitavam">Načítavam… <span id="pct"></span></div>
+  <div id="chyba"></div>
+  <small id="paticka"></small>
+</div>
+<div id="ar"></div>
+<div id="hint" class="panel" hidden></div>
+<div id="ovladanie" hidden>
+  <button id="pauza" class="svetle">⏸ Pauza</button>
+  <button id="odzaciatku" class="svetle">↺ Od začiatku</button>
+</div>
+<button id="znovaKresba" hidden>📸 Načítať kresbu znova</button>
+<button id="krok" hidden>Ďalší krok →</button>
+
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
+
+const $ = (s) => document.querySelector(s);
+const SABLONA = "2";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
+const id = (new URLSearchParams(location.search).get("id") || "").replace(/[^a-z0-9_-]/gi, "");
+const BASE = `./${id}/`;
+
+// Ak telefón drží v pamäti staršiu šablónu, načíta si novú (iná adresa => bez cache).
+try {
+  const v = await fetch("./ar-verzia.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
+  if (v.verzia !== SABLONA && !location.search.includes("s=" + v.verzia)) {
+    location.replace(location.pathname + "?id=" + id + "&s=" + v.verzia);
+    await new Promise(() => {});
+  }
+} catch (e) { /* bez internetu pokračujeme */ }
+
+const cfg = await fetch(BASE + "config.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
+const V = cfg.verzia || "1";
+const T = Object.assign({
+  hlaska: "Namier kameru na obrázok na pracovnom liste",
+  najdene: "Pozri, ožilo to!",
+  kresbaCakaj: "Drž telefón chvíľu pokojne – načítavam tvoju kresbu…",
+  kresbaHotovo: "Tvoja kresba ožila!",
+}, cfg.texty || {});
+document.title = cfg.nazov || "AR pracovný list";
+$("#titul").textContent = cfg.nazov || "Rozšírená realita";
+if (cfg.uvod) $("#uvod").textContent = cfg.uvod;
+$("#paticka").textContent = (cfg.paticka ? cfg.paticka + " · " : "") + "verzia " + V;
+if (cfg.farby) {
+  if (cfg.farby.hlavna) document.documentElement.style.setProperty("--hlavna", cfg.farby.hlavna);
+  if (cfg.farby.akcent) document.documentElement.style.setProperty("--akcent", cfg.farby.akcent);
+}
+// vyššie rozlíšenie kamery => ostrejšia kresba (stojí trochu výkonu; vypni "kameraHD": false)
+if (cfg.kameraHD !== false) window.__mindarVideo = { width: { ideal: 1280 }, height: { ideal: 960 } };
+const Z = cfg.zvuky || {};
+if (Z.rozpravanie || Z.pozadie) $("#zvukTip").hidden = false;
+
+// ---------------- zvuk (Web Audio: spoľahlivé aj na iPhone, zvuky sa miešajú) ----------------
+let actx = null;
+const buf = {};
+let rozpravanie = null, pozadie = null, pozadieGain = null, rozpravaneUz = false, pauza = false;
+function odomkniZvuk() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (actx) { if (actx.state !== "running" && !pauza) actx.resume(); return; }
+  actx = new AC();
+  const s = actx.createBufferSource();
+  s.buffer = actx.createBuffer(1, 1, 22050);
+  s.connect(actx.destination);
+  s.start(0);
+  actx.resume();
+}
+async function nacitajZvuk(kluc, subor) {
+  if (!subor || !actx) return;
+  const data = await fetch(BASE + subor + "?v=" + V).then((r) => r.arrayBuffer());
+  buf[kluc] = await new Promise((ok, zle) => actx.decodeAudioData(data, ok, zle));
+}
+function hrajPozadie() {
+  if (!actx || !buf.pozadie || pozadie) return;
+  pozadieGain = actx.createGain();
+  pozadieGain.gain.value = Z.pozadieHlasitost ?? 0.45;
+  pozadieGain.connect(actx.destination);
+  pozadie = actx.createBufferSource();
+  pozadie.buffer = buf.pozadie; pozadie.loop = true;
+  pozadie.connect(pozadieGain); pozadie.start();
+}
+function zastavPozadie() { if (pozadie) { try { pozadie.stop(); } catch (e) {} pozadie = null; } }
+function hrajRozpravanie() {
+  if (!actx || !buf.rozpravanie) return;
+  if (rozpravanie) { try { rozpravanie.stop(); } catch (e) {} }
+  pauza = false; $("#pauza").textContent = "⏸ Pauza";
+  actx.resume();
+  rozpravanie = actx.createBufferSource();
+  rozpravanie.buffer = buf.rozpravanie;
+  rozpravanie.connect(actx.destination);
+  if (pozadieGain) pozadieGain.gain.setTargetAtTime(0.12, actx.currentTime, 0.2);     // kulisa sa stíši
+  rozpravanie.onended = () => { if (pozadieGain) pozadieGain.gain.setTargetAtTime(Z.pozadieHlasitost ?? 0.45, actx.currentTime, 0.4); };
+  rozpravanie.start();
+  rozpravaneUz = true;
+  $("#ovladanie").hidden = false;
+}
+$("#pauza").addEventListener("click", () => {
+  if (!actx) return;
+  if (!rozpravaneUz) { odomkniZvuk(); hrajRozpravanie(); return; }
+  pauza = !pauza;
+  if (pauza) { actx.suspend(); $("#pauza").textContent = "▶ Pokračovať"; }
+  else { actx.resume(); $("#pauza").textContent = "⏸ Pauza"; }
+});
+$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(); });
+document.addEventListener("pointerdown", () => { if (actx && actx.state !== "running" && !pauza) actx.resume(); }, true);
+
+// ---------------- prenos kresby z papiera ----------------
+// Kresba sa načíta, len keď telefón chvíľu drží pokojne; viac snímok sa spriemeruje a textúra sa zamkne.
+function pripravSnimanie(renderer, video, kresba, preGltf) {
+  const R = 1024;
+  const opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
+  const rtSnimka = new THREE.WebGLRenderTarget(R, R, opt);
+  const rtVysledok = new THREE.WebGLRenderTarget(R, R, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true });
+  rtVysledok.texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const vt = new THREE.VideoTexture(video);
+  vt.colorSpace = THREE.NoColorSpace;
+  const mriezka = new THREE.PlaneGeometry(2, 2, 24, 24);
+  // glTF má os V obrátene => pri modeloch z Blendera zapisujeme zrkadlovo
+  const flip = preGltf ? "-1.0" : "1.0";
+  const vs = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.x, position.y * ${flip}, 0.0, 1.0); }`;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: vt } },
+    vertexShader: vs,
+    // úrovne: sivý papier -> biely, sivé čiary -> čierne, mierne sýtejšie farby, prevod do lineárneho priestoru
+    fragmentShader: "uniform sampler2D map; varying vec2 vUv; void main(){ vec3 c = texture2D(map, vUv).rgb; c = clamp((c - 0.16) / 0.64, 0.0, 1.0); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(mix(vec3(l), c, 1.3), 0.0, 1.0); c = c * c * (3.0 - 2.0 * c) * 0.35 + c * 0.65; gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0); }",
+    depthTest: false, depthWrite: false, side: THREE.DoubleSide,   // zrkadlenie otáča poradie vrcholov
+  });
+  const scena = new THREE.Scene(); scena.add(new THREE.Mesh(mriezka, mat));
+  const matMix = new THREE.ShaderMaterial({
+    uniforms: { map: { value: rtSnimka.texture }, alfa: { value: 1 } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "uniform sampler2D map; uniform float alfa; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb, alfa); }",
+    transparent: true, depthTest: false, depthWrite: false,
+  });
+  const scenaMix = new THREE.Scene(); scenaMix.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matMix));
+  const kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const uv = mriezka.attributes.uv, p = new THREE.Vector3();
+  const POTREBNE = kresba.snimky || 12, POKOJ_PX = kresba.pokojPx || 1.0, POKOJ_N = kresba.pokojSnimok || 10;
+  let predRohy = null, pokojnych = 0, pocet = 0;
+  const prev0 = renderer.getRenderTarget();
+  renderer.setRenderTarget(rtVysledok); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.setClearColor(0x000000, 0);
+  renderer.setRenderTarget(prev0);
+  // oblasť kresby na markeri (šírka markera = 1, stred markera = 0,0; y hore)
+  const [sx, sy] = kresba.stred, hw = (kresba.sirka ?? kresba.polomer * 2) / 2, hh = (kresba.vyska ?? kresba.polomer * 2) / 2;
+  function naObrazovku(g, camera, cw, ch, u, v, out) {
+    p.set(sx + (u - 0.5) * 2 * hw, sy + (v - 0.5) * 2 * hh, 0);
+    g.localToWorld(p); p.project(camera);
+    out[0] = ((p.x + 1) / 2) * cw; out[1] = ((1 - p.y) / 2) * ch; return out;
+  }
+  function krok(g, camera, kontajner) {
+    if (!video.videoWidth || pocet >= POTREBNE) return Math.min(1, pocet / POTREBNE);
+    g.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    const cw = kontajner.clientWidth, ch = kontajner.clientHeight;
+    const teraz = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => naObrazovku(g, camera, cw, ch, u, v, [0, 0]));
+    let posun = Infinity;
+    if (predRohy) posun = Math.max(...teraz.map((q, i) => Math.hypot(q[0] - predRohy[i][0], q[1] - predRohy[i][1])));
+    predRohy = teraz;
+    const velkost = Math.hypot(teraz[0][0] - teraz[2][0], teraz[0][1] - teraz[2][1]);
+    pokojnych = posun < POKOJ_PX && velkost > 120 ? pokojnych + 1 : 0;
+    if (pokojnych < POKOJ_N) return pocet / POTREBNE;
+    const left = parseFloat(video.style.left) || 0, top = parseFloat(video.style.top) || 0;
+    const dw = parseFloat(video.style.width) || cw, dh = parseFloat(video.style.height) || ch;
+    const pos = mriezka.attributes.position, q = [0, 0];
+    for (let i = 0; i < uv.count; i++) {
+      naObrazovku(g, camera, cw, ch, (pos.getX(i) + 1) / 2, (pos.getY(i) + 1) / 2, q);
+      uv.setXY(i, (q[0] - left) / dw, 1 - (q[1] - top) / dh);
+    }
+    uv.needsUpdate = true;
+    const prev = renderer.getRenderTarget(), ac = renderer.autoClear;
+    renderer.setRenderTarget(rtSnimka); renderer.render(scena, kam);
+    matMix.uniforms.alfa.value = 1 / (pocet + 1);
+    renderer.autoClear = false; renderer.setRenderTarget(rtVysledok); renderer.render(scenaMix, kam);
+    renderer.autoClear = ac; renderer.setRenderTarget(prev);
+    pocet++;
+    return Math.min(1, pocet / POTREBNE);
+  }
+  function znova() { pocet = 0; pokojnych = 0; predRohy = null; }
+  return { textura: rtVysledok.texture, krok, znova };
+}
+
+// ---------------- obsah: 3D model alebo 2D animácia ----------------
+const pct = (e) => { if (e.total) $("#pct").textContent = Math.round((e.loaded / e.total) * 100) + " %"; };
+async function nacitajObsah() {
+  if (cfg.typ === "2d") {
+    const tex = await new THREE.TextureLoader().loadAsync(BASE + cfg.sprite + "?v=" + V, pct);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.repeat.set(1 / cfg.stlpce, 1 / cfg.riadky);
+    return { tex };
+  }
+  const gltf = await new Promise((ok, zle) => new GLTFLoader().load(BASE + cfg.model + "?v=" + V, ok, pct, zle));
+  return { gltf };
+}
+
+async function start() {
+  $("#spusti").disabled = true;
+  $("#nacitavam").style.display = "block";
+  odomkniZvuk();
+  try {
+    const [obsah] = await Promise.all([
+      nacitajObsah(),
+      nacitajZvuk("rozpravanie", Z.rozpravanie).catch(console.error),
+      nacitajZvuk("pozadie", Z.pozadie).catch(console.error),
+    ]);
+    const mindar = new MindARThree({
+      container: $("#ar"), imageTargetSrc: BASE + (cfg.marker || "targets.mind") + "?v=" + V,
+      uiLoading: "no", uiScanning: "no", uiError: "no",
+      filterMinCF: cfg.filterMinCF ?? 0.0005, filterBeta: cfg.filterBeta ?? 0.01,
+    });
+    const { renderer, scene, camera } = mindar;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2));
+    const sv = new THREE.DirectionalLight(0xffffff, 1.6); sv.position.set(0.4, 0.6, 1); scene.add(sv);
+
+    const markery = cfg.markery || [{}];
+    const kotvy = markery.map((m, i) => mindar.addAnchor(i));
+    await mindar.start();
+
+    // prenos kresby (voliteľný): textúra sa dá na materiál s menom cfg.kresba.material
+    let snimanie = null;
+    if (cfg.kresba && cfg.typ !== "2d") {
+      snimanie = pripravSnimanie(renderer, mindar.video, cfg.kresba, true);
+      let najdeny = 0;
+      obsah.gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        for (const mat of [].concat(o.material)) {
+          if (mat.name === (cfg.kresba.material || "KRESBA")) {
+            mat.map = snimanie.textura; mat.emissiveMap = snimanie.textura;
+            mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0.12;
+            mat.roughness = 0.85; mat.metalness = 0; mat.envMapIntensity = 0.35; mat.color = new THREE.Color(0xffffff);
+            mat.needsUpdate = true; najdeny++;
+          }
+        }
+      });
+      if (!najdeny) console.warn("Materiál pre kresbu sa v modeli nenašiel:", cfg.kresba.material || "KRESBA");
+    }
+
+    const polozky = markery.map((m, i) => {
+      const stojan = new THREE.Group();                       // pozícia na papieri
+      stojan.position.set(...(m.posun || cfg.posun || [0, 0]), 0);
+      const telo = new THREE.Group();                         // to, čo sa točí / vznáša
+      stojan.add(telo);
+      let mixer = null, plocha = null;
+      if (cfg.typ === "2d") {
+        const w = m.sirka ?? cfg.sirka ?? 0.8, h = w * cfg.pomer;
+        plocha = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ map: obsah.tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide }));
+        plocha.position.y = h / 2;                            // spodok obrázka na papieri, natáča sa k telefónu
+        telo.add(plocha);
+      } else {
+        const model = markery.length > 1 ? obsah.gltf.scene.clone(true) : obsah.gltf.scene;
+        if (cfg.mierka) {
+          // presné umiestnenie: 1 jednotka Blendera = cfg.mierka šírky markera, počiatok modelu = "posun"
+          model.scale.setScalar(cfg.mierka);
+        } else {
+          const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3());
+          const vyska = m.vyska ?? cfg.vyska ?? 0.5;          // výška modelu v šírkach markera
+          const s = vyska / size.y;
+          model.scale.setScalar(s);
+          model.position.set(-(box.min.x + size.x / 2) * s, -box.min.y * s, -(box.min.z + size.z / 2) * s);
+        }
+        const otocka = new THREE.Group(); otocka.add(model);
+        // "stoji": os Y modelu (hore v Blenderi = Z) kolmo z papiera; "lezi": model leží na papieri
+        if ((cfg.orientacia || "stoji") === "stoji") otocka.rotation.x = Math.PI / 2;
+        telo.add(otocka);
+        if (obsah.gltf.animations.length) {
+          mixer = new THREE.AnimationMixer(model);
+          obsah.gltf.animations.forEach((c) => mixer.clipAction(c).play());
+        }
+      }
+      kotvy[i].group.add(stojan);
+      return { stojan, telo, mixer, plocha, kotva: kotvy[i] };
+    });
+
+    $("#start").style.display = "none";
+    const hint = $("#hint"); hint.hidden = false; hint.textContent = T.hlaska;
+    // kroky (napr. životný cyklus): v modeli je viac objektov, zobrazuje sa vždy jeden; tlačidlom ďalší
+    const kroky = (cfg.kroky || []).filter((k) => obsah.gltf && obsah.gltf.scene.getObjectByName(k.objekt));
+    let krok = Math.min(cfg.krokStart ?? kroky.length - 1, kroky.length - 1);
+    const krokTest = parseInt(new URLSearchParams(location.search).get("krok"));   // len na testovanie
+    if (!isNaN(krokTest)) krok = krokTest;
+    function ukazKrok() {
+      kroky.forEach((k, i) => polozky.forEach((pz) => { const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok; }));
+      if (kroky.length && viditelnych && hotovo) hint.textContent = kroky[krok].text;
+    }
+    if (kroky.length) {
+      $("#krok").hidden = false;
+      $("#krok").textContent = cfg.krokTlacidlo || "Ďalší krok →";
+      $("#krok").addEventListener("click", () => { krok = (krok + 1) % kroky.length; ukazKrok(); });
+    }
+    let viditelnych = 0, odNajdenia = 0, hotovo = !snimanie, aktivna = null;
+    if (snimanie) $("#znovaKresba").addEventListener("click", () => { snimanie.znova(); hotovo = false; $("#znovaKresba").hidden = true; });
+    ukazKrok();
+    polozky.forEach((pz) => {
+      pz.kotva.onTargetFound = () => {
+        viditelnych++; odNajdenia = 0; aktivna = pz;
+        hint.classList.add("najdene");
+        hint.textContent = hotovo ? (snimanie ? T.kresbaHotovo : T.najdene) : T.kresbaCakaj;
+        hrajPozadie();
+        if (!rozpravaneUz) hrajRozpravanie();
+      };
+      pz.kotva.onTargetLost = () => {
+        viditelnych = Math.max(0, viditelnych - 1);
+        if (!viditelnych) { hint.textContent = T.hlaska; hint.classList.remove("najdene"); zastavPozadie(); aktivna = null; }
+      };
+    });
+    // ťuknutie na objekt: 3D sa roztočí, 2D znova prehovorí
+    let extra = 0;
+    const ray = new THREE.Raycaster();
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (!viditelnych) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      if (ray.intersectObjects(polozky.map((p) => p.telo), true).length) {
+        if (cfg.typ === "2d") { odomkniZvuk(); hrajRozpravanie(); } else extra = 10;
+      }
+    });
+
+    const hodiny = new THREE.Clock(), kam = new THREE.Vector3(), qa = new THREE.Quaternion(), hore = new THREE.Vector3(0, 1, 1).normalize();
+    const pevnyUhol = parseFloat(new URLSearchParams(location.search).get("uhol"));   // len na testovanie
+    let uhol = 0;
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(hodiny.getDelta(), 0.1), t = hodiny.elapsedTime;
+      if (viditelnych) odNajdenia += dt;
+      if (snimanie && aktivna) {
+        const st = snimanie.krok(aktivna.kotva.group, camera, $("#ar"));
+        if (st < 1) hint.textContent = st === 0 ? T.kresbaCakaj : `Načítavam tvoju kresbu… ${Math.round(st * 100)} %`;
+        else if (!hotovo) { hotovo = true; hint.textContent = T.kresbaHotovo; $("#znovaKresba").hidden = false; }
+      }
+      const e = cfg.vzlet ? 1 - Math.pow(1 - Math.min(1, odNajdenia / 1.2), 3) : 1;
+      uhol += dt * ((cfg.otacanie ?? 0.5) + extra);
+      extra *= Math.pow(0.35, dt);
+      for (const pz of polozky) {
+        if (pz.mixer) pz.mixer.update(dt);
+        if (cfg.typ === "2d") {
+          const k = Math.floor(t * cfg.fps) % cfg.snimky;
+          obsah.tex.offset.set((k % cfg.stlpce) / cfg.stlpce, 1 - (Math.floor(k / cfg.stlpce) + 1) / cfg.riadky);
+          if (pz.kotva.group.visible) {                      // 2D postavička sa natočí k telefónu
+            camera.getWorldPosition(kam);
+            pz.kotva.group.getWorldQuaternion(qa);
+            pz.stojan.up.copy(hore).applyQuaternion(qa);
+            pz.stojan.lookAt(kam);
+          }
+        } else {
+          pz.telo.position.z = e * (cfg.vznasanie ?? 0) + (cfg.kmitanie ?? 0) * Math.sin(t * 2.2) * e;
+          const os = cfg.osOtacania || "zvisla";            // "zvisla" = okolo kolmice k papieru, "vodorovna" = ako hodená minca
+          const a = isNaN(pevnyUhol) ? uhol * e : pevnyUhol;
+          if (os === "vodorovna") pz.telo.rotation.set(0, a, 0); else pz.telo.rotation.set(0, 0, a);
+        }
+      }
+      renderer.render(scene, camera);
+    });
+  } catch (err) {
+    console.error(err);
+    $("#spusti").disabled = false;
+    $("#nacitavam").style.display = "none";
+    $("#chyba").textContent = "Kameru sa nepodarilo spustiť. Povoľ prístup ku kamere v prehliadači.";
+  }
+}
+$("#spusti").addEventListener("click", start);
+window.__stav = () => ({ zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie });
+</script>
+</body>
+</html>
