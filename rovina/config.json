@@ -1,0 +1,56 @@
+{
+ "nazov": "Naklonená rovina",
+ "verzia": "1",
+ "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako dostať ťažký sud na korbu auta!",
+ "paticka": "Objav v EDU",
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "mierka": 0.1,
+ "posun": [
+  0,
+  -0.3
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0,
+ "vzlet": false,
+ "vznasanie": 0,
+ "kmitanie": 0,
+ "podklad": {
+  "obrazok": "podklad.jpg",
+  "stred": [
+   0,
+   0
+  ],
+  "sirka": 1.0,
+  "vyska": 1.0
+ },
+ "kroky": [
+  {
+   "objekt": "BezRoviny",
+   "text": "1. Bez roviny – sud zdvihneš len trošku a ide to veľmi ťažko."
+  },
+  {
+   "objekt": "StrmaRovina",
+   "text": "2. Strmá doska – sud sa dá vytlačiť, ale stále je to ťažké."
+  },
+  {
+   "objekt": "MiernaRovina",
+   "text": "3. Mierna doska – tlačí sa ľahko, ale cesta je dlhšia."
+  },
+  {
+   "objekt": "Skrutka",
+   "text": "4. Skrutka – naklonená rovina stočená okolo valčeka."
+  }
+ ],
+ "krokTlacidlo": "📐 Ďalšia rovina →",
+ "texty": {
+  "hlaska": "Namier kameru na obrázok s naklonenými rovinami",
+  "najdene": "Ťukni na Ďalšia rovina a porovnaj!"
+ },
+ "kameraHD": true
+}
