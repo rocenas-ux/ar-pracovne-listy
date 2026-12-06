@@ -59,7 +59,7 @@ const $ = (s) => document.querySelector(s);
 const BASE = "./minca/";
 // Verzia stránky. Ak telefón drží v pamäti staršiu stránku, sám si načíta novú
 // (inak by starý súbor markera nepoznal novo vytlačený pracovný list).
-const VERZIA = "10";
+const VERZIA = "11";
 $("#cisloVerzie").textContent = VERZIA;
 try {
   const v = await fetch(BASE + "verzia.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
@@ -114,29 +114,16 @@ $("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajOdZaciatku
 document.addEventListener("pointerdown", () => { if (actx && actx.state !== "running" && !pauza) actx.resume(); }, true);
 
 // ---------------- 3D minca ----------------
-function koruna() {
-  // obrys kráľovskej koruny (šírka ~1.1, výška ~0.8, stred dole na 0)
-  const s = new THREE.Shape();
-  s.moveTo(-0.55, -0.35);
-  s.lineTo(0.55, -0.35);
-  s.lineTo(0.55, -0.2);
-  s.lineTo(0.62, 0.3);   // pravý hrot
-  s.lineTo(0.3, 0.05);
-  s.lineTo(0.22, 0.42);  // pravý stredný hrot
-  s.lineTo(0.0, 0.1);
-  s.lineTo(-0.22, 0.42);
-  s.lineTo(-0.3, 0.05);
-  s.lineTo(-0.62, 0.3);
-  s.lineTo(-0.55, -0.2);
-  s.lineTo(-0.55, -0.35);
-  const tvary = [s];
-  // guľky na hrotoch
-  for (const [x, y, r] of [[0.62, 0.34, 0.07], [-0.62, 0.34, 0.07], [0.22, 0.47, 0.07], [-0.22, 0.47, 0.07]]) {
-    const c = new THREE.Shape(); c.absarc(x, y, r, 0, Math.PI * 2, false); tvary.push(c);
-  }
-  const g = new THREE.ExtrudeGeometry(tvary, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2, curveSegments: 16 });
-  g.translate(0, -0.08, 0);
-  return g;
+// logo 5PEŇAZÍ NBS vystúpené na rube (obrysy vektorizované z oficiálneho loga, pomer strán zachovaný)
+let LOGO = null;
+const nacitanieLoga = fetch(BASE + "logo_rub.json?v=" + VERZIA).then((r) => r.json()).then((d) => (LOGO = d)).catch((e) => console.error(e));
+function logoRub(sirka) {
+  const tvary = LOGO.tvary.map((t) => {
+    const s = new THREE.Shape(t.o.map(([x, y]) => new THREE.Vector2(x * sirka, y * sirka)));
+    s.holes = t.d.map((d) => new THREE.Path(d.map(([x, y]) => new THREE.Vector2(x * sirka, y * sirka))));
+    return s;
+  });
+  return new THREE.ExtrudeGeometry(tvary, { depth: 0.045, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.004, bevelSegments: 2, curveSegments: 4 });
 }
 
 function postavMincu(mapaLica) {
@@ -170,17 +157,18 @@ function postavMincu(mapaLica) {
     hrana.position.z = z;
     minca.add(hrana);
   }
-  // rub: zlatý kotúč s vystúpenou korunou
+  // rub: zlatý kotúč s vystúpeným logom 5PEŇAZÍ
   const rub = new THREE.Mesh(new THREE.CircleGeometry(R * 0.985, 128), tmavsie);
   rub.position.z = -T / 2 - 0.002;
   rub.rotation.y = Math.PI;
   minca.add(rub);
-  const kor = new THREE.Mesh(koruna(), zlato);
-  kor.scale.setScalar(0.95);
-  kor.rotation.y = Math.PI;
-  kor.position.z = -T / 2 - 0.004;
-  minca.add(kor);
-  // jemný kruh bodiek okolo koruny
+  if (LOGO) {
+    const logo = new THREE.Mesh(logoRub(1.42), zlato);
+    logo.rotation.y = Math.PI;
+    logo.position.z = -T / 2 - 0.004;
+    minca.add(logo);
+  }
+  // jemný kruh bodiek okolo loga
   const bodka = new THREE.SphereGeometry(0.028, 8, 6);
   for (let i = 0; i < 36; i++) {
     const a = (i / 36) * Math.PI * 2;
@@ -312,6 +300,7 @@ async function start() {
     const kotva = mindar.addAnchor(0);
     await mindar.start();
     const snimanie = pripravSnimanie(renderer, mindar.video);
+    await nacitanieLoga;
     const minca = postavMincu(snimanie.textura);
     minca.scale.setScalar(MINCA.polomer * 0.78);   // 3D minca o niečo menšia, aby sa zmestila na displej
     const nosic = new THREE.Group();          // pozícia nad nakreslenou mincou
