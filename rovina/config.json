@@ -1,6 +1,6 @@
 {
  "nazov": "Naklonená rovina",
- "verzia": "2",
+ "verzia": "3",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako dostať ťažký sud na korbu auta!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -79,5 +79,6 @@
    "fps": 24,
    "hlasitost": 0.45
   }
- }
+ },
+ "krokStart": 0
 }
