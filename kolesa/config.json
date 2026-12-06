@@ -1,6 +1,6 @@
 {
  "nazov": "Ozubené kolesá",
- "verzia": "1",
+ "verzia": "2",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako sa ozubené kolesá navzájom roztáčajú!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -32,19 +32,23 @@
  "kroky": [
   {
    "objekt": "Rovnake",
-   "text": "1. Dve rovnaké kolesá – druhé sa točí opačným smerom, rovnako rýchlo."
+   "text": "1. Dve rovnaké kolesá – druhé sa točí opačným smerom, rovnako rýchlo.",
+   "zvuk": "rovnake.mp3"
   },
   {
    "objekt": "MaleVelke",
-   "text": "2. Malé točí veľké – veľké je pomalšie, ale silnejšie."
+   "text": "2. Malé točí veľké – veľké je pomalšie, ale silnejšie.",
+   "zvuk": "male_velke.mp3"
   },
   {
    "objekt": "VelkeMale",
-   "text": "3. Veľké točí malé – malé sa roztočí veľmi rýchlo."
+   "text": "3. Veľké točí malé – malé sa roztočí veľmi rýchlo.",
+   "zvuk": "velke_male.mp3"
   },
   {
    "objekt": "Retaz",
-   "text": "4. Reťaz – kolesá spojené reťazou sa točia rovnakým smerom."
+   "text": "4. Reťaz – kolesá spojené reťazou sa točia rovnakým smerom.",
+   "zvuk": "retaz.mp3"
   }
  ],
  "krokTlacidlo": "⚙️ Ďalšie kolesá →",
@@ -52,5 +56,12 @@
   "hlaska": "Namier kameru na obrázok s ozubenými kolesami",
   "najdene": "Ťukni na Ďalšie kolesá a porovnaj!"
  },
- "kameraHD": true
+ "kameraHD": true,
+ "zvuky": {
+  "rozpravanie": "uvod.mp3",
+  "pohyb": {
+   "zvuk": "klepot.mp3",
+   "hlasitost": 0.4
+  }
+ }
 }
