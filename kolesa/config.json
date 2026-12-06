@@ -1,0 +1,56 @@
+{
+ "nazov": "Ozubené kolesá",
+ "verzia": "1",
+ "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako sa ozubené kolesá navzájom roztáčajú!",
+ "paticka": "Objav v EDU",
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "mierka": 0.11,
+ "posun": [
+  -0.15,
+  -0.3
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0,
+ "vzlet": false,
+ "vznasanie": 0,
+ "kmitanie": 0,
+ "podklad": {
+  "obrazok": "podklad.jpg",
+  "stred": [
+   0,
+   0
+  ],
+  "sirka": 1.0,
+  "vyska": 1.0
+ },
+ "kroky": [
+  {
+   "objekt": "Rovnake",
+   "text": "1. Dve rovnaké kolesá – druhé sa točí opačným smerom, rovnako rýchlo."
+  },
+  {
+   "objekt": "MaleVelke",
+   "text": "2. Malé točí veľké – veľké je pomalšie, ale silnejšie."
+  },
+  {
+   "objekt": "VelkeMale",
+   "text": "3. Veľké točí malé – malé sa roztočí veľmi rýchlo."
+  },
+  {
+   "objekt": "Retaz",
+   "text": "4. Reťaz – kolesá spojené reťazou sa točia rovnakým smerom."
+  }
+ ],
+ "krokTlacidlo": "⚙️ Ďalšie kolesá →",
+ "texty": {
+  "hlaska": "Namier kameru na obrázok s ozubenými kolesami",
+  "najdene": "Ťukni na Ďalšie kolesá a porovnaj!"
+ },
+ "kameraHD": true
+}
