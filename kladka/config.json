@@ -1,6 +1,6 @@
 {
  "nazov": "Kladka",
- "verzia": "1",
+ "verzia": "2",
  "uvod": "Vyfarbi obrázok. Potom naň namier telefón a pozri, ako kladka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -9,10 +9,10 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 0.09,
+ "mierka": 0.11,
  "posun": [
-  -0.17,
-  -0.24
+  -0.118,
+  -0.3
  ],
  "orientacia": "stoji",
  "osOtacania": "zvisla",
@@ -44,5 +44,14 @@
   "hlaska": "Namier kameru na obrázok s kladkami",
   "najdene": "Ťukni na Ďalšia kladka a porovnaj!"
  },
- "kameraHD": true
+ "kameraHD": true,
+ "podklad": {
+  "obrazok": "piesok.jpg",
+  "stred": [
+   0,
+   0
+  ],
+  "sirka": 1.0,
+  "vyska": 1.0
+ }
 }
