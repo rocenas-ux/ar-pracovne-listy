@@ -64,7 +64,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "5";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
+const SABLONA = "6";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
 const id = (new URLSearchParams(location.search).get("id") || "").replace(/[^a-z0-9_-]/gi, "");
 const BASE = `./${id}/`;
 
@@ -118,6 +118,17 @@ async function nacitajZvuk(kluc, subor) {
   if (!subor || !actx) return;
   const data = await fetch(BASE + subor + "?v=" + V).then((r) => r.arrayBuffer());
   buf[kluc] = await new Promise((ok, zle) => actx.decodeAudioData(data, ok, zle));
+}
+// zvuk pohybu (napr. vŕzganie kladiek): hrá len v úsekoch animácie, keď sa niečo hýbe – cfg.zvuky.pohyb
+let pohyb = null, pohybGain = null;
+function nastavPohyb(ma, hlasitost) {
+  if (!actx || !buf.pohyb) return;
+  if (!pohyb) {
+    pohybGain = actx.createGain(); pohybGain.gain.value = 0; pohybGain.connect(actx.destination);
+    pohyb = actx.createBufferSource(); pohyb.buffer = buf.pohyb; pohyb.loop = true;
+    pohyb.connect(pohybGain); pohyb.start();
+  }
+  pohybGain.gain.setTargetAtTime(ma ? hlasitost : 0, actx.currentTime, 0.06);
 }
 function hrajPozadie() {
   if (!actx || !buf.pozadie || pozadie) return;
@@ -274,6 +285,7 @@ async function start() {
       nacitajObsah(),
       nacitajZvuk("rozpravanie", Z.rozpravanie).catch(console.error),
       nacitajZvuk("pozadie", Z.pozadie).catch(console.error),
+      nacitajZvuk("pohyb", Z.pohyb && Z.pohyb.zvuk).catch(console.error),
       ...(cfg.kroky || []).map((k, i) => nacitajZvuk("krok" + i, k.zvuk).catch(console.error)),   // komentár ku každému kroku
     ]);
     const mindar = new MindARThree({
@@ -410,6 +422,19 @@ async function start() {
       const e = cfg.vzlet ? 1 - Math.pow(1 - Math.min(1, odNajdenia / 1.2), 3) : 1;
       uhol += dt * ((cfg.otacanie ?? 0.5) + extra);
       extra *= Math.pow(0.35, dt);
+      if (Z.pohyb) {
+        // { zvuk, kroky: [indexy krokov], useky: [[od, do] v snímkach slučky], snimky, fps, hlasitost }
+        const P = Z.pohyb, pz0 = aktivna || polozky[0];
+        let ma = false;
+        if (viditelnych && pz0 && pz0.mixer) {
+          const ki = kroky.length ? (cfg.kroky || []).indexOf(kroky[krok]) : -1;
+          if (!P.kroky || P.kroky.includes(ki)) {
+            const f = (pz0.mixer.time * (P.fps || 24)) % (P.snimky || 96);
+            ma = !P.useky || P.useky.some(([a, b]) => f >= a && f < b);
+          }
+        }
+        nastavPohyb(ma, P.hlasitost ?? 0.5);
+      }
       for (const pz of polozky) {
         if (pz.mixer) pz.mixer.update(dt);
         if (cfg.typ === "2d") {
@@ -438,7 +463,7 @@ async function start() {
   }
 }
 $("#spusti").addEventListener("click", start);
-window.__stav = () => ({ zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie, pozadie: !!pozadie, komentar: posledny });
+window.__stav = () => ({ zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie, pozadie: !!pozadie, komentar: posledny, pohyb: pohybGain ? +pohybGain.gain.value.toFixed(2) : null });
 </script>
 </body>
 </html>
