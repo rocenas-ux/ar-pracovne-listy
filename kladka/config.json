@@ -1,0 +1,48 @@
+{
+ "nazov": "Kladka",
+ "verzia": "1",
+ "uvod": "Vyfarbi obrázok. Potom naň namier telefón a pozri, ako kladka pomáha zdvihnúť ťažkú debnu!",
+ "paticka": "Objav v EDU",
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "mierka": 0.09,
+ "posun": [
+  -0.17,
+  -0.24
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0,
+ "vzlet": false,
+ "vznasanie": 0,
+ "kmitanie": 0,
+ "kroky": [
+  {
+   "objekt": "BezKladky",
+   "text": "1. Bez kladky – debnu zdvihneš len trošku a ide to veľmi ťažko."
+  },
+  {
+   "objekt": "PevnaKladka",
+   "text": "2. Pevná kladka – ťaháš lano a debna ide hore. Sila je rovnaká, ale ťahá sa pohodlnejšie."
+  },
+  {
+   "objekt": "VolnaKladka",
+   "text": "3. Voľná kladka – potrebuješ len polovicu sily, ale vytiahneš dvakrát viac lana."
+  },
+  {
+   "objekt": "Kladkostroj",
+   "text": "4. Kladkostroj – stačí štvrtina sily, ale lana vytiahneš štyrikrát viac."
+  }
+ ],
+ "krokStart": 0,
+ "krokTlacidlo": "⚙️ Ďalšia kladka →",
+ "texty": {
+  "hlaska": "Namier kameru na obrázok s kladkami",
+  "najdene": "Ťukni na Ďalšia kladka a porovnaj!"
+ },
+ "kameraHD": true
+}
