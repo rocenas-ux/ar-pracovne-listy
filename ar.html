@@ -64,7 +64,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "2";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
+const SABLONA = "3";                                   // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
 const id = (new URLSearchParams(location.search).get("id") || "").replace(/[^a-z0-9_-]/gi, "");
 const BASE = `./${id}/`;
 
@@ -101,7 +101,7 @@ if (Z.rozpravanie || Z.pozadie) $("#zvukTip").hidden = false;
 // ---------------- zvuk (Web Audio: spoľahlivé aj na iPhone, zvuky sa miešajú) ----------------
 let actx = null;
 const buf = {};
-let rozpravanie = null, pozadie = null, pozadieGain = null, rozpravaneUz = false, pauza = false;
+let rozpravanie = null, pozadie = null, pozadieGain = null, rozpravaneUz = false, pauza = false, posledny = "rozpravanie";
 function odomkniZvuk() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -126,31 +126,38 @@ function hrajPozadie() {
   pozadieGain.connect(actx.destination);
   pozadie = actx.createBufferSource();
   pozadie.buffer = buf.pozadie; pozadie.loop = true;
-  pozadie.connect(pozadieGain); pozadie.start();
+  // slučka bez medzery: preskoč prípadné ticho (výplň MP3) na začiatku a konci
+  const d = buf.pozadie.getChannelData(0); let a = 0, b = d.length - 1;
+  while (a < b && Math.abs(d[a]) < 1e-5) a++;
+  while (b > a && Math.abs(d[b]) < 1e-5) b--;
+  pozadie.loopStart = a / buf.pozadie.sampleRate; pozadie.loopEnd = (b + 1) / buf.pozadie.sampleRate;
+  pozadie.connect(pozadieGain); pozadie.start(0, pozadie.loopStart);
 }
 function zastavPozadie() { if (pozadie) { try { pozadie.stop(); } catch (e) {} pozadie = null; } }
-function hrajRozpravanie() {
-  if (!actx || !buf.rozpravanie) return;
+function hrajRozpravanie(kluc = "rozpravanie") {
+  if (!actx || !buf[kluc]) return;
+  posledny = kluc;
   if (rozpravanie) { try { rozpravanie.stop(); } catch (e) {} }
   pauza = false; $("#pauza").textContent = "⏸ Pauza";
   actx.resume();
   rozpravanie = actx.createBufferSource();
-  rozpravanie.buffer = buf.rozpravanie;
+  rozpravanie.buffer = buf[kluc];
   rozpravanie.connect(actx.destination);
-  if (pozadieGain) pozadieGain.gain.setTargetAtTime(0.12, actx.currentTime, 0.2);     // kulisa sa stíši
-  rozpravanie.onended = () => { if (pozadieGain) pozadieGain.gain.setTargetAtTime(Z.pozadieHlasitost ?? 0.45, actx.currentTime, 0.4); };
+  if (pozadieGain) pozadieGain.gain.setTargetAtTime(Z.pozadiePocasReci ?? 0.12, actx.currentTime, 0.2);     // kulisa sa stíši
+  const tento = rozpravanie;
+  rozpravanie.onended = () => { if (pozadieGain && tento === rozpravanie) pozadieGain.gain.setTargetAtTime(Z.pozadieHlasitost ?? 0.45, actx.currentTime, 0.4); };
   rozpravanie.start();
   rozpravaneUz = true;
   $("#ovladanie").hidden = false;
 }
 $("#pauza").addEventListener("click", () => {
   if (!actx) return;
-  if (!rozpravaneUz) { odomkniZvuk(); hrajRozpravanie(); return; }
+  if (!rozpravaneUz) { odomkniZvuk(); hrajRozpravanie(posledny); return; }
   pauza = !pauza;
   if (pauza) { actx.suspend(); $("#pauza").textContent = "▶ Pokračovať"; }
   else { actx.resume(); $("#pauza").textContent = "⏸ Pauza"; }
 });
-$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(); });
+$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(posledny); });
 document.addEventListener("pointerdown", () => { if (actx && actx.state !== "running" && !pauza) actx.resume(); }, true);
 
 // ---------------- prenos kresby z papiera ----------------
@@ -249,6 +256,7 @@ async function start() {
       nacitajObsah(),
       nacitajZvuk("rozpravanie", Z.rozpravanie).catch(console.error),
       nacitajZvuk("pozadie", Z.pozadie).catch(console.error),
+      ...(cfg.kroky || []).map((k, i) => nacitajZvuk("krok" + i, k.zvuk).catch(console.error)),   // komentár ku každému kroku
     ]);
     const mindar = new MindARThree({
       container: $("#ar"), imageTargetSrc: BASE + (cfg.marker || "targets.mind") + "?v=" + V,
@@ -328,6 +336,10 @@ async function start() {
     let krok = Math.min(cfg.krokStart ?? kroky.length - 1, kroky.length - 1);
     const krokTest = parseInt(new URLSearchParams(location.search).get("krok"));   // len na testovanie
     if (!isNaN(krokTest)) krok = krokTest;
+    function hrajKrok() {   // komentár k aktuálnemu kroku (ak je), inak úvodné rozprávanie
+      if (kroky.length && buf["krok" + (cfg.kroky || []).indexOf(kroky[krok])]) hrajRozpravanie("krok" + (cfg.kroky || []).indexOf(kroky[krok]));
+      else hrajRozpravanie();
+    }
     function ukazKrok() {
       kroky.forEach((k, i) => polozky.forEach((pz) => { const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok; }));
       if (kroky.length && viditelnych && hotovo) hint.textContent = kroky[krok].text;
@@ -335,7 +347,7 @@ async function start() {
     if (kroky.length) {
       $("#krok").hidden = false;
       $("#krok").textContent = cfg.krokTlacidlo || "Ďalší krok →";
-      $("#krok").addEventListener("click", () => { krok = (krok + 1) % kroky.length; ukazKrok(); });
+      $("#krok").addEventListener("click", () => { odomkniZvuk(); krok = (krok + 1) % kroky.length; ukazKrok(); if (viditelnych) hrajKrok(); });
     }
     let viditelnych = 0, odNajdenia = 0, hotovo = !snimanie, aktivna = null;
     if (snimanie) $("#znovaKresba").addEventListener("click", () => { snimanie.znova(); hotovo = false; $("#znovaKresba").hidden = true; });
@@ -346,11 +358,11 @@ async function start() {
         hint.classList.add("najdene");
         hint.textContent = hotovo ? (snimanie ? T.kresbaHotovo : T.najdene) : T.kresbaCakaj;
         hrajPozadie();
-        if (!rozpravaneUz) hrajRozpravanie();
+        if (!rozpravaneUz) { if (buf.rozpravanie) hrajRozpravanie(); else hrajKrok(); }
       };
       pz.kotva.onTargetLost = () => {
         viditelnych = Math.max(0, viditelnych - 1);
-        if (!viditelnych) { hint.textContent = T.hlaska; hint.classList.remove("najdene"); zastavPozadie(); aktivna = null; }
+        if (!viditelnych) { hint.textContent = T.hlaska; hint.classList.remove("najdene"); if (!Z.pozadieStale) zastavPozadie(); aktivna = null; }
       };
     });
     // ťuknutie na objekt: 3D sa roztočí, 2D znova prehovorí
@@ -407,7 +419,7 @@ async function start() {
   }
 }
 $("#spusti").addEventListener("click", start);
-window.__stav = () => ({ zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie });
+window.__stav = () => ({ zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie, pozadie: !!pozadie, komentar: posledny });
 </script>
 </body>
 </html>

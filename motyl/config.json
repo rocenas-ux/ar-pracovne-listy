@@ -1,31 +1,63 @@
 {
-  "nazov": "Môj motýľ",
-  "verzia":"4",
-  "uvod": "Vyfarbi krídla svojho motýľa. Potom naň namier telefón – vyletí z papiera!",
-  "paticka": "Objav v EDU",
-  "farby": { "hlavna": "#0B2146", "akcent": "#FF9800" },
-  "typ": "3d",
-  "model": "model.glb",
-  "mierka": 0.07142857,
-  "posun": [0, 0.03214],
-  "orientacia": "stoji",
-  "osOtacania": "zvisla",
-  "otacanie": 0,
-  "vzlet": true,
-  "vznasanie": 0.12,
-  "kmitanie": 0.01,
-  "kresba": { "stred": [0, 0.017857], "sirka": 0.8, "vyska": 0.642857, "material": "KRESBA" },
-  "kroky": [
-    { "objekt": "Vajicka", "text": "1. Vajíčka – motýlia samička ich nakladie na list." },
-    { "objekt": "Husenica", "text": "2. Húsenica – vyliahne sa, je a rastie." },
-    { "objekt": "Kukla", "text": "3. Kukla – v nej sa húsenica premieňa." },
-    { "objekt": "Motyl", "text": "4. Motýľ – vyletí z kukly. Kruh sa uzatvára!" }
+ "nazov": "Môj motýľ",
+ "verzia": "5",
+ "uvod": "Vyfarbi krídla svojho motýľa. Potom naň namier telefón – vyletí z papiera!",
+ "paticka": "Objav v EDU",
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "mierka": 0.07142857,
+ "posun": [
+  0,
+  0.03214
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0,
+ "vzlet": true,
+ "vznasanie": 0.12,
+ "kmitanie": 0.01,
+ "kresba": {
+  "stred": [
+   0,
+   0.017857
   ],
-  "krokTlacidlo": "🦋 Životný cyklus →",
-  "texty": {
-    "hlaska": "Namier kameru na svojho motýľa",
-    "kresbaCakaj": "Drž telefón chvíľu pokojne – načítavam tvoje krídla…",
-    "kresbaHotovo": "Tvoj motýľ vyletel! Ťukni na Životný cyklus."
+  "sirka": 0.8,
+  "vyska": 0.642857,
+  "material": "KRESBA"
+ },
+ "kroky": [
+  {
+   "objekt": "Vajicka",
+   "text": "1. Vajíčka – motýlia samička ich nakladie na list."
   },
-  "kameraHD": true
+  {
+   "objekt": "Husenica",
+   "text": "2. Húsenica – vyliahne sa, je a rastie."
+  },
+  {
+   "objekt": "Kukla",
+   "text": "3. Kukla – v nej sa húsenica premieňa."
+  },
+  {
+   "objekt": "Motyl",
+   "text": "4. Motýľ – vyletí z kukly. Kruh sa uzatvára!"
+  }
+ ],
+ "krokTlacidlo": "🦋 Životný cyklus →",
+ "texty": {
+  "hlaska": "Namier kameru na svojho motýľa",
+  "kresbaCakaj": "Drž telefón chvíľu pokojne – načítavam tvoje krídla…",
+  "kresbaHotovo": "Tvoj motýľ vyletel! Ťukni na Životný cyklus."
+ },
+ "kameraHD": true,
+ "zvuky": {
+  "pozadie": "luka.mp3",
+  "pozadieHlasitost": 0.5,
+  "pozadiePocasReci": 0.22,
+  "pozadieStale": true
+ }
 }
