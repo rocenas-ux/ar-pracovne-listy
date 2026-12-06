@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Moja minca – Rok s peniazmi</title>
 <style>
   :root { --modra:#4479FF; --navy:#2E3D59; --oranz:#FF6201; --ruzova:#FFB0F8; }
@@ -25,6 +25,9 @@
   #ovladanie button { font-size:16px; padding:9px 16px; }
   .mindar-ui-overlay { display:none !important; }
   small { opacity:.6; font-size:12px; }
+  #zoom { position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:25; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  #zoom button { width:52px; height:52px; border-radius:50%; padding:0; font-size:30px; line-height:1; touch-action:manipulation; }
+  #zoomHodnota { background:rgba(30,40,60,.75); color:#fff; font-size:12px; padding:3px 8px; border-radius:10px; cursor:pointer; }
 </style>
 </head>
 <body>
@@ -38,6 +41,12 @@
   <small>Rok s peniazmi · 5PEŇAZÍ NBS · verzia <span id="cisloVerzie"></span></small>
 </div>
 <div id="ar"></div>
+<div id="zoom" hidden>
+  <button id="zoomPlus" aria-label="Zväčšiť">+</button>
+  <span id="zoomHodnota" title="Pôvodná veľkosť">100 %</span>
+  <button id="zoomMinus" aria-label="Zmenšiť">−</button>
+</div>
+
 <div id="hint" class="panel" hidden>Namier kameru na svoju mincu</div>
 <div id="ovladanie" hidden>
   <button id="pauza" class="svetle">⏸ Pauza</button>
@@ -59,7 +68,25 @@ const $ = (s) => document.querySelector(s);
 const BASE = "./minca/";
 // Verzia stránky. Ak telefón drží v pamäti staršiu stránku, sám si načíta novú
 // (inak by starý súbor markera nepoznal novo vytlačený pracovný list).
-const VERZIA = "11";
+const VERZIA = "12";
+
+// ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
+function pripojZoom(nastav) {
+  let z = 1;
+  const MIN = 0.4, MAX = 3, KROK = 1.12;
+  $("#zoom").hidden = false;
+  const aplikuj = (v) => { z = Math.min(MAX, Math.max(MIN, v)); nastav(z); $("#zoomHodnota").textContent = Math.round(z * 100) + " %"; };
+  $("#zoomPlus").addEventListener("click", () => aplikuj(z * KROK));
+  $("#zoomMinus").addEventListener("click", () => aplikuj(z / KROK));
+  $("#zoomHodnota").addEventListener("click", () => aplikuj(1));
+  let d0 = 0, z0 = 1;
+  const vzd = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  document.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { d0 = vzd(e.touches); z0 = z; } }, { passive: true });
+  document.addEventListener("touchmove", (e) => { if (e.touches.length === 2 && d0) { e.preventDefault(); aplikuj(z0 * vzd(e.touches) / d0); } }, { passive: false });
+  document.addEventListener("touchend", (e) => { if (e.touches.length < 2) d0 = 0; });
+  for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+}
+
 $("#cisloVerzie").textContent = VERZIA;
 try {
   const v = await fetch(BASE + "verzia.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
@@ -307,6 +334,7 @@ async function start() {
     nosic.position.set(MINCA.stred[0], MINCA.stred[1], 0);
     nosic.add(minca);
     kotva.group.add(nosic);
+    pripojZoom((z) => nosic.scale.setScalar(z));
 
     await nacitanieZvuku;
     $("#start").style.display = "none";
