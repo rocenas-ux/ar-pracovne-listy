@@ -1,0 +1,28 @@
+{
+ "nazov": "Biatec – keltská minca",
+ "verzia": "1",
+ "uvod": "Namier telefón na keltské sídlisko a pozri, ako sa z neho zrodí vzácna strieborná minca Biatec!",
+ "paticka": "Ukážka AR materiálu",
+ "farby": {
+  "hlavna": "#2B2622",
+  "akcent": "#A08C74"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "posun": [
+  0,
+  -0.02
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "vodorovna",
+ "otacanie": 0.5,
+ "vzlet": true,
+ "vznasanie": 0.3,
+ "kmitanie": 0.01,
+ "texty": {
+  "hlaska": "Namier kameru na keltské sídlisko",
+  "najdene": "Toto je Biatec – minca keltských Bójov!"
+ },
+ "kameraHD": true,
+ "mierka": 0.27
+}
