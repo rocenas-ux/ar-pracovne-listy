@@ -73,7 +73,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "7";
+const SABLONA = "8";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -106,6 +106,14 @@ try {
 
 const cfg = await fetch(BASE + "config.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
 const V = cfg.verzia || "1";
+// predbežné sťahovanie: marker, model a zvuky sa začnú sťahovať hneď po otvorení stránky (kým dieťa ťukne na štart);
+// neskôr ich stránka načíta z vyrovnávacej pamäte prehliadača (rovnaké adresy)
+try {
+  const zv = cfg.zvuky || {};
+  const subory = [cfg.marker || "targets.mind", cfg.model, cfg.sprite, zv.rozpravanie, zv.pozadie, zv.pohyb && zv.pohyb.zvuk,
+                  ...(cfg.kroky || []).map((k) => k.zvuk), cfg.podklad && cfg.podklad.obrazok].filter(Boolean);
+  for (const f of subory) fetch(BASE + f + "?v=" + V, { priority: "low" }).catch(() => {});
+} catch (e) { /* nevadí */ }
 const T = Object.assign({
   hlaska: "Namier kameru na obrázok na pracovnom liste",
   najdene: "Pozri, ožilo to!",
@@ -319,8 +327,12 @@ async function start() {
       container: $("#ar"), imageTargetSrc: BASE + (cfg.marker || "targets.mind") + "?v=" + V,
       uiLoading: "no", uiScanning: "no", uiError: "no",
       filterMinCF: cfg.filterMinCF ?? 0.0005, filterBeta: cfg.filterBeta ?? 0.01,
+      // objekt nezmizne hneď, keď kamera na chvíľu stratí list (rozmazanie, pohyb ruky); rýchlejšie sa objaví
+      missTolerance: cfg.missTolerance ?? 10, warmupTolerance: cfg.warmupTolerance ?? 3,
     });
     const { renderer, scene, camera } = mindar;
+    // ostrosť vykresľovania najviac 2× (iPhone má displej 3× – plné rozlíšenie zbytočne zaťažuje slabšie telefóny)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.maxPixelRatio ?? 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
     scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2));

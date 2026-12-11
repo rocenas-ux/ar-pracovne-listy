@@ -1,6 +1,6 @@
 {
  "nazov": "Naklonená rovina",
- "verzia": "4",
+ "verzia": "5",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako dostať ťažký sud na korbu auta!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -56,7 +56,7 @@
   "hlaska": "Namier kameru na obrázok s naklonenými rovinami",
   "najdene": "Ťukni na Ďalšia rovina a porovnaj!"
  },
- "kameraHD": true,
+ "kameraHD": false,
  "zvuky": {
   "rozpravanie": "uvod.mp3",
   "pohyb": {

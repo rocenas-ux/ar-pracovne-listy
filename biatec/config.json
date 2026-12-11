@@ -1,6 +1,6 @@
 {
  "nazov": "BIATEC – platidlo Keltov",
- "verzia": "5",
+ "verzia": "6",
  "uvod": "Namier telefón na keltské sídlisko a pozri, ako sa z neho zrodí vzácna strieborná minca Biatec!",
  "paticka": "Ukážka AR materiálu",
  "farby": {
@@ -23,7 +23,7 @@
   "hlaska": "Namier kameru na keltské sídlisko",
   "najdene": "Toto je Biatec – minca keltských Bójov!"
  },
- "kameraHD": true,
+ "kameraHD": false,
  "mierka": 0.27,
  "zvuky": {
   "pozadie": "hudba.mp3",

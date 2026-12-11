@@ -1,6 +1,6 @@
 {
  "nazov": "Ozubené kolesá",
- "verzia": "3",
+ "verzia": "4",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako sa ozubené kolesá navzájom roztáčajú!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -56,7 +56,7 @@
   "hlaska": "Namier kameru na obrázok s ozubenými kolesami",
   "najdene": "Ťukni na Ďalšie kolesá a porovnaj!"
  },
- "kameraHD": true,
+ "kameraHD": false,
  "zvuky": {
   "rozpravanie": "uvod.mp3",
   "pohyb": {
