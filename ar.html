@@ -35,6 +35,10 @@
   [hidden] { display:none !important; }
   #zoom { position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:25; display:flex; flex-direction:column; gap:8px; align-items:center; }
   #zoom button { width:52px; height:52px; border-radius:50%; padding:0; font-size:30px; line-height:1; touch-action:manipulation; }
+  #varianty { position:fixed; left:50%; transform:translateX(-50%); bottom:86px; z-index:25; display:flex; gap:6px; flex-wrap:wrap; justify-content:center; width:min(94vw,460px); }
+  #varianty button { font-size:14px; padding:8px 12px; display:flex; align-items:center; gap:6px; opacity:.85; }
+  #varianty button.zvolene { background:var(--akcent); color:#fff; opacity:1; }
+  #varianty i { width:14px; height:14px; border-radius:50%; display:inline-block; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.25); }
   #zoomHodnota { background:rgba(30,40,60,.75); color:#fff; font-size:12px; padding:3px 8px; border-radius:10px; cursor:pointer; }
 </style>
 </head>
@@ -61,6 +65,7 @@
   <button id="odzaciatku" class="svetle">↺ Od začiatku</button>
 </div>
 <button id="znovaKresba" hidden>📸 Načítať kresbu znova</button>
+<div id="varianty" hidden></div>
 <button id="krok" hidden>Ďalší krok →</button>
 
 <script type="importmap">
@@ -73,7 +78,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "8";
+const SABLONA = "9";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -298,6 +303,99 @@ function pridajPodklad(p, kresba, kotvy) {
   }
 }
 
+// ---------------- voliteľné doplnky pre 3D (v config.json; listy bez nich sa správajú ako doteraz) ----------------
+// cfg.rotory = [{ objekt: "Vrtula_os", os: "z", rychlost: 40 }]  – časti, ktoré sa rýchlo točia (vrtuľa, koleso…)
+function pripravRotory(model) {
+  return (cfg.rotory || []).map((r) => {
+    const o = model.getObjectByName(r.objekt);
+    if (!o) { console.warn("Rotor sa nenašiel:", r.objekt); return null; }
+    const os = new THREE.Vector3(r.os === "x" ? 1 : 0, r.os === "y" ? 1 : 0, (r.os || "z") === "z" ? 1 : 0);
+    return { o, q0: o.quaternion.clone(), os, w: r.rychlost ?? 30, a: 0 };
+  }).filter(Boolean);
+}
+const qRot = new THREE.Quaternion();
+function tocRotory(rotory, dt) {
+  // najviac ~0,7 rad za snímku – inak by sa pri pomalšom telefóne vrtuľa zdanlivo točila naspäť
+  for (const r of rotory) { r.a += Math.min(r.w * dt, 0.7); r.o.quaternion.copy(r.q0).multiply(qRot.setFromAxisAngle(r.os, r.a)); }
+}
+// cfg.oblaky = { pocet, rozsah: [x, yOd, yDo, z], rychlost, velkost, nepriehladnost }  – priesvitné hmlisté oblaky
+// v súradniciach modelu (Blender metre; glTF: Y hore, predok modelu +Z); plávajú dozadu (-Z) a dookola sa vracajú
+let oblakTex = null;
+function texturaOblaku() {
+  if (oblakTex) return oblakTex;
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const r = (x, y, rad, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); };
+  r(64, 64, 62, 0.85); r(44, 70, 34, 0.5); r(84, 60, 36, 0.5); r(64, 50, 30, 0.4);
+  oblakTex = new THREE.CanvasTexture(c); oblakTex.colorSpace = THREE.SRGBColorSpace;
+  return oblakTex;
+}
+function pridajOblaky(model) {
+  const O = cfg.oblaky; if (!O) return null;
+  const [RX, Y0, Y1, RZ] = O.rozsah || [14, 0, 12, 20];
+  const skupina = new THREE.Group(), oblaky = [];
+  const nahodne = (o, kdekolvek) => {
+    o.position.set((Math.random() * 2 - 1) * RX, Y0 + Math.random() * (Y1 - Y0), kdekolvek ? (Math.random() * 2 - 1) * RZ : RZ);
+  };
+  for (let i = 0; i < (O.pocet ?? 8); i++) {
+    const oblak = new THREE.Group(), kusy = [];
+    const n = 3 + Math.floor(Math.random() * 3), v = (O.velkost ?? 6) * (0.7 + Math.random() * 0.6);
+    for (let k = 0; k < n; k++) {
+      const m = new THREE.SpriteMaterial({ map: texturaOblaku(), transparent: true, depthWrite: false, opacity: 0, color: 0xf4f7fa });
+      const sp = new THREE.Sprite(m);
+      sp.position.set((k - (n - 1) / 2) * v * 0.45 + (Math.random() - 0.5) * v * 0.3, (Math.random() - 0.5) * v * 0.25, (Math.random() - 0.5) * v * 0.5);
+      sp.scale.setScalar(v * (0.7 + Math.random() * 0.5));
+      sp.renderOrder = 2; oblak.add(sp); kusy.push(sp);
+    }
+    nahodne(oblak, true); skupina.add(oblak); oblaky.push({ oblak, kusy });
+  }
+  model.add(skupina);
+  const A = O.nepriehladnost ?? 0.38, rych = O.rychlost ?? 5;
+  return (dt) => {
+    for (const { oblak, kusy } of oblaky) {
+      oblak.position.z -= rych * dt;
+      if (oblak.position.z < -RZ) nahodne(oblak, false);
+      const okraj = Math.min(1, (RZ - Math.abs(oblak.position.z)) / (RZ * 0.3));   // jemné objavenie a zmiznutie na okrajoch
+      for (const sp of kusy) sp.material.opacity = A * Math.max(0, okraj);
+    }
+  };
+}
+// cfg.varianty = [{ nazov, farba, textury: { material: "subor.jpg" }, farby: { material: "#hex" } }]  – tlačidlá na prepínanie
+function pripravVarianty(koren) {
+  const zoznam = cfg.varianty; if (!zoznam || !zoznam.length) return;
+  const mats = {};
+  koren.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) mats[m.name] = m; });
+  const loader = new THREE.TextureLoader(), cache = {};
+  const tex = (f) => cache[f] || (cache[f] = loader.loadAsync(BASE + f + "?v=" + V).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; return t; }));
+  const box = $("#varianty"); box.hidden = false;
+  const start = cfg.variantStart ?? 0;
+  let poradie = 0;
+  async function zvol(i, prvy) {
+    const va = zoznam[i], moje = ++poradie;
+    tlacidla.forEach((b, j) => b.classList.toggle("zvolene", j === i));
+    if (!prvy) {
+      const nove = await Promise.all(Object.entries(va.textury || {}).map(async ([mn, f]) => [mn, await tex(f).catch(() => null)]));
+      if (moje !== poradie) return;                              // medzitým ťuklo na inú variantu
+      for (const [mn, t] of nove) {
+        const m = mats[mn]; if (!m || !t) continue;
+        if (m.map) { t.wrapS = m.map.wrapS; t.wrapT = m.map.wrapT; t.channel = m.map.channel; }
+        m.map = t; m.needsUpdate = true;
+      }
+    }
+    for (const [mn, c] of Object.entries(va.farby || {})) if (mats[mn]) mats[mn].color.set(c);
+    if (!prvy && va.hlaska) $("#hint").textContent = va.hlaska;
+  }
+  const tlacidla = zoznam.map((va, i) => {
+    const b = document.createElement("button"); b.className = "svetle";
+    const bodka = document.createElement("i"); bodka.style.background = va.farba || "#888";
+    b.append(bodka, document.createTextNode(va.nazov));
+    b.addEventListener("click", (e) => { e.stopPropagation(); zvol(i, false); });
+    box.appendChild(b); return b;
+  });
+  zvol(start, true);                                            // v modeli je už začiatočná varianta
+  setTimeout(() => zoznam.forEach((va, i) => { if (i !== start) Object.values(va.textury || {}).forEach((f) => tex(f).catch(() => {})); }), 4000);
+}
+
 // ---------------- obsah: 3D model alebo 2D animácia ----------------
 const pct = (e) => { if (e.total) $("#pct").textContent = Math.round((e.loaded / e.total) * 100) + " %"; };
 async function nacitajObsah() {
@@ -366,7 +464,7 @@ async function start() {
       stojan.position.set(...(m.posun || cfg.posun || [0, 0]), 0);
       const telo = new THREE.Group();                         // to, čo sa točí / vznáša
       stojan.add(telo);
-      let mixer = null, plocha = null;
+      let mixer = null, plocha = null, rotory = [], oblaky = null;
       if (cfg.typ === "2d") {
         const w = m.sirka ?? cfg.sirka ?? 0.8, h = w * cfg.pomer;
         plocha = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -389,14 +487,17 @@ async function start() {
         // "stoji": os Y modelu (hore v Blenderi = Z) kolmo z papiera; "lezi": model leží na papieri
         if ((cfg.orientacia || "stoji") === "stoji") otocka.rotation.x = Math.PI / 2;
         telo.add(otocka);
+        rotory = pripravRotory(model);
+        oblaky = pridajOblaky(model);
         if (obsah.gltf.animations.length) {
           mixer = new THREE.AnimationMixer(model);
           obsah.gltf.animations.forEach((c) => mixer.clipAction(c).play());
         }
       }
       kotvy[i].group.add(stojan);
-      return { stojan, telo, mixer, plocha, kotva: kotvy[i] };
+      return { stojan, telo, mixer, plocha, rotory, oblaky, kotva: kotvy[i] };
     });
+    if (obsah.gltf) pripravVarianty(obsah.gltf.scene);
     pripojZoom((z) => polozky.forEach((p) => p.telo.scale.setScalar(z)));
     if (cfg.podklad) pridajPodklad(cfg.podklad, cfg.kresba, kotvy);
 
@@ -477,6 +578,8 @@ async function start() {
       }
       for (const pz of polozky) {
         if (pz.mixer) pz.mixer.update(dt);
+        if (pz.rotory.length) tocRotory(pz.rotory, dt);
+        if (pz.oblaky) pz.oblaky(dt);
         if (cfg.typ === "2d") {
           const k = Math.floor(t * cfg.fps) % cfg.snimky;
           obsah.tex.offset.set((k % cfg.stlpce) / cfg.stlpce, 1 - (Math.floor(k / cfg.stlpce) + 1) / cfg.riadky);
