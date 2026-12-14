@@ -78,7 +78,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "9";
+const SABLONA = "10";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -160,15 +160,30 @@ async function nacitajZvuk(kluc, subor) {
   buf[kluc] = await new Promise((ok, zle) => actx.decodeAudioData(data, ok, zle));
 }
 // zvuk pohybu (napr. vŕzganie kladiek): hrá len v úsekoch animácie, keď sa niečo hýbe – cfg.zvuky.pohyb
-let pohyb = null, pohybGain = null;
-function nastavPohyb(ma, hlasitost) {
+let pohyb = null, pohybGain = null, hovori = false;
+function nastavPohyb(ma, hlasitost, rychlost) {
   if (!actx || !buf.pohyb) return;
   if (!pohyb) {
     pohybGain = actx.createGain(); pohybGain.gain.value = 0; pohybGain.connect(actx.destination);
     pohyb = actx.createBufferSource(); pohyb.buffer = buf.pohyb; pohyb.loop = true;
-    pohyb.connect(pohybGain); pohyb.start();
+    const d = buf.pohyb.getChannelData(0); let a = 0, b = d.length - 1;   // slučka bez medzery (výplň MP3)
+    while (a < b && Math.abs(d[a]) < 1e-5) a++;
+    while (b > a && Math.abs(d[b]) < 1e-5) b--;
+    pohyb.loopStart = a / buf.pohyb.sampleRate; pohyb.loopEnd = (b + 1) / buf.pohyb.sampleRate;
+    pohyb.connect(pohybGain); pohyb.start(0, pohyb.loopStart);
   }
   pohybGain.gain.setTargetAtTime(ma ? hlasitost : 0, actx.currentTime, 0.06);
+  if (rychlost) pohyb.playbackRate.setTargetAtTime(rychlost, actx.currentTime, 0.08);
+}
+// priebeh: [[snímka, hlasitosť, výška/rýchlosť prehrávania], …] – plynulá zmena podľa animácie (napr. motor pri stúpaní)
+function priebehPohybu(pr, f) {
+  for (let i = 1; i < pr.length; i++) {
+    if (f <= pr[i][0]) {
+      const [a, h0, r0] = pr[i - 1], [b, h1, r1] = pr[i], u = b > a ? (f - a) / (b - a) : 0;
+      return [h0 + (h1 - h0) * u, (r0 ?? 1) + ((r1 ?? 1) - (r0 ?? 1)) * u];
+    }
+  }
+  const z = pr[pr.length - 1]; return [z[1], z[2] ?? 1];
 }
 function hrajPozadie() {
   if (!actx || !buf.pozadie || pozadie) return;
@@ -195,8 +210,8 @@ function hrajRozpravanie(kluc = "rozpravanie") {
   rozpravanie.buffer = buf[kluc];
   rozpravanie.connect(actx.destination);
   if (pozadieGain) pozadieGain.gain.setTargetAtTime(Z.pozadiePocasReci ?? 0.12, actx.currentTime, 0.2);     // kulisa sa stíši
-  const tento = rozpravanie;
-  rozpravanie.onended = () => { if (pozadieGain && tento === rozpravanie) pozadieGain.gain.setTargetAtTime(Z.pozadieHlasitost ?? 0.45, actx.currentTime, 0.4); };
+  const tento = rozpravanie; hovori = true;
+  rozpravanie.onended = () => { if (tento === rozpravanie) hovori = false; if (pozadieGain && tento === rozpravanie) pozadieGain.gain.setTargetAtTime(Z.pozadieHlasitost ?? 0.45, actx.currentTime, 0.4); };
   rozpravanie.start();
   rozpravaneUz = true;
   $("#ovladanie").hidden = false;
@@ -566,15 +581,17 @@ async function start() {
       if (Z.pohyb) {
         // { zvuk, kroky: [indexy krokov], useky: [[od, do] v snímkach slučky], snimky, fps, hlasitost }
         const P = Z.pohyb, pz0 = aktivna || polozky[0];
-        let ma = false;
+        let ma = false, hl = P.hlasitost ?? 0.5, ry = 0;
         if (viditelnych && pz0 && pz0.mixer) {
           const ki = kroky.length ? (cfg.kroky || []).indexOf(kroky[krok]) : -1;
           if (!P.kroky || P.kroky.includes(ki)) {
             const f = (pz0.mixer.time * (P.fps || 24)) % (P.snimky || 96);
             ma = !P.useky || P.useky.some(([a, b]) => f >= a && f < b);
+            if (P.priebeh) { const [h, r] = priebehPohybu(P.priebeh, f); hl *= h; ry = r; }
+            if (hovori) hl *= P.pocasReci ?? 1;                    // počas komentára môže zvuk pohybu stíšiť
           }
         }
-        nastavPohyb(ma, P.hlasitost ?? 0.5);
+        nastavPohyb(ma, hl, ry);
       }
       for (const pz of polozky) {
         if (pz.mixer) pz.mixer.update(dt);
