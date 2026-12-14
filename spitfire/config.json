@@ -1,6 +1,6 @@
 {
  "nazov": "Spitfire – stíhačka nad oblakmi",
- "verzia": "4",
+ "verzia": "5",
  "uvod": "Vyfarbi lietadlo, ťukni na tlačidlo a namier telefón na obrázok. Spitfire vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -91,7 +91,7 @@
  ],
  "texty": {
   "hlaska": "Namier kameru na vyfarbené lietadlo",
-  "najdene": "Spitfire letí! Vyber si jeho kamufláž."
+  "najdene": "Spitfire letí! Ťukni na displej – urobí výkrut."
  },
  "kameraHD": false,
  "podklad": {
@@ -163,5 +163,11 @@
     ]
    ]
   }
+ },
+ "vykrut": {
+  "objekt": "Spitfire_LF_MkIXe",
+  "os": "z",
+  "trvanie": 1.5,
+  "zvuk": 1.35
  }
 }
