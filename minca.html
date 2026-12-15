@@ -68,7 +68,7 @@ const $ = (s) => document.querySelector(s);
 const BASE = "./minca/";
 // Verzia stránky. Ak telefón drží v pamäti staršiu stránku, sám si načíta novú
 // (inak by starý súbor markera nepoznal novo vytlačený pracovný list).
-const VERZIA = "13";
+const VERZIA = "14";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -175,7 +175,7 @@ function postavMincu(mapaLica) {
   minca.add(new THREE.Mesh(okraj, new THREE.MeshStandardMaterial({ color: 0xd8b04a, metalness: 1, roughness: 0.35, flatShading: true })));
   // líce = detská kresba
   const lice = new THREE.Mesh(new THREE.CircleGeometry(R * 0.985, 128),
-    new THREE.MeshStandardMaterial({ map: mapaLica, emissiveMap: mapaLica, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.85, metalness: 0, envMapIntensity: 0.35 }));
+    new THREE.MeshStandardMaterial({ map: mapaLica, color: 0xeeeeee, roughness: 0.9, metalness: 0, envMapIntensity: 0.25 }));
   lice.position.z = T / 2 + 0.002;
   minca.add(lice);
   // vyvýšené hrany na líci aj rube
@@ -210,9 +210,9 @@ function postavMincu(mapaLica) {
 // Mriežka, ktorej UV súradnice ukazujú do videa na miesta mince na papieri => vyrovnaný obrázok mince.
 // Kresba sa načíta len vtedy, keď telefón chvíľu drží pokojne: viac snímok sa spriemeruje a potom sa
 // textúra "zamkne". Pri pohybe telefónu sa už nemení, takže kresba na minci neuletí.
-const POTREBNE_SNIMKY = 12;      // koľko pokojných snímok sa spriemeruje
-const POKOJ_PX = 1.0;            // max. posun rohov mince medzi snímkami (v pixeloch), aby to bol "pokoj"
-const POKOJ_SNIMOK = 10;         // koľko snímok za sebou musí byť pokoj
+const POTREBNE_SNIMKY = 6;       // koľko pokojných snímok sa spriemeruje
+const POKOJ_PX = 2.0;            // max. posun rohov mince medzi snímkami (v pixeloch), aby to bol "pokoj"
+const POKOJ_SNIMOK = 4;          // koľko snímok za sebou musí byť pokoj
 function pripravSnimanie(renderer, video) {
   const opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
   const rtSnimka = new THREE.WebGLRenderTarget(1024, 1024, opt);   // aktuálna vyrovnaná snímka
@@ -226,7 +226,7 @@ function pripravSnimanie(renderer, video) {
     uniforms: { map: { value: vt } },
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
     // úrovne: sivý papier z kamery -> biely, sivé čiary -> čierne; mierne zvýšenie sýtosti farieb
-    fragmentShader: "uniform sampler2D map; varying vec2 vUv; void main(){ vec3 c = texture2D(map, vUv).rgb; c = clamp((c - 0.16) / 0.64, 0.0, 1.0); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(mix(vec3(l), c, 1.3), 0.0, 1.0); c = c * c * (3.0 - 2.0 * c) * 0.35 + c * 0.65; gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0); }",
+    fragmentShader: "uniform sampler2D map; varying vec2 vUv; void main(){ vec3 c = texture2D(map, vUv).rgb; c = clamp((c - 0.16) / 0.64, 0.0, 1.0); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(mix(vec3(l), c, 1.3), 0.0, 1.0); c = c * c * (3.0 - 2.0 * c) * 0.35 + c * 0.65; c *= 0.92; gl_FragColor = vec4(pow(c, vec3(2.2)), 1.0); }",
     depthTest: false, depthWrite: false,
   });
   const scena = new THREE.Scene();
@@ -275,7 +275,7 @@ function pripravSnimanie(renderer, video) {
     // kresba musí byť dosť veľká, aby bola čitateľná
     const velkost = Math.hypot(teraz[0][0] - teraz[2][0], teraz[0][1] - teraz[2][1]);
     pokojnych = posun < POKOJ_PX && velkost > 120 ? pokojnych + 1 : 0;
-    if (pokojnych < POKOJ_SNIMOK) return pocet / POTREBNE_SNIMKY;
+    if (pokojnych < (pocet > 0 ? 1 : POKOJ_SNIMOK)) return pocet / POTREBNE_SNIMKY;   // po začatí stačí 1 pokojná snímka
     // 2) vyrovnaná snímka mince
     const left = parseFloat(video.style.left) || 0, top = parseFloat(video.style.top) || 0;
     const dw = parseFloat(video.style.width) || cw, dh = parseFloat(video.style.height) || ch;
