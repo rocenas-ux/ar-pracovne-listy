@@ -1,13 +1,19 @@
 {
  "nazov": "Vidlochvost feniklový",
- "verzia": "1",
+ "verzia": "2",
  "uvod": "Vyfarbi motýľa a namier naň telefón – vyletí z papiera! Potom ťukni na 🎨 Moje farby.",
  "paticka": "Objav v EDU",
- "farby": { "hlavna": "#0B2146", "akcent": "#FF9800" },
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 6.25,
- "posun": [0.125, -0.0856],
+ "mierka": 6.767,
+ "posun": [
+  0.135338,
+  -0.18797
+ ],
  "orientacia": "stoji",
  "osOtacania": "zvisla",
  "otacanie": 0,
@@ -15,16 +21,42 @@
  "vznasanie": 0.1,
  "kmitanie": 0.008,
  "kresba": {
-  "stred": [0.090278, -0.117477],
-  "sirka": 0.601852,
-  "vyska": 0.584491,
-  "naTlacidlo": { "tlacidlo": "🎨 Moje farby", "spat": "🦋 Skutočné farby", "materialy": ["Kridlo"], "krok": "Motyl" }
+  "stred": [
+   0.097744,
+   -0.222431
+  ],
+  "sirka": 0.651629,
+  "vyska": 0.632832,
+  "naTlacidlo": {
+   "tlacidlo": "🎨 Moje farby",
+   "spat": "🦋 Skutočné farby",
+   "materialy": [
+    "Kridlo"
+   ],
+   "krok": "Motyl"
+  }
  },
  "kroky": [
-  { "objekt": "Vajicka", "text": "1. Vajíčko – samička ho nakladie na list feniklu alebo mrkvy.", "zvuk": "vajicka.mp3" },
-  { "objekt": "Husenica", "text": "2. Húsenica – zelená s čiernymi pásikmi a oranžovými bodkami. Je a rastie.", "zvuk": "husenica.mp3" },
-  { "objekt": "Kukla", "text": "3. Kukla – visí na stonke v hodvábnom opasku. Vnútri sa húsenica mení na motýľa.", "zvuk": "kukla.mp3" },
-  { "objekt": "Motyl", "text": "4. Motýľ – vidlochvost vyletí z kukly. Kruh sa uzatvára!", "zvuk": "motyl_rec.mp3" }
+  {
+   "objekt": "Vajicka",
+   "text": "1. Vajíčko – samička ho nakladie na list feniklu alebo mrkvy.",
+   "zvuk": "vajicka.mp3"
+  },
+  {
+   "objekt": "Husenica",
+   "text": "2. Húsenica – zelená s čiernymi pásikmi a oranžovými bodkami. Je a rastie.",
+   "zvuk": "husenica.mp3"
+  },
+  {
+   "objekt": "Kukla",
+   "text": "3. Kukla – visí na stonke v hodvábnom opasku. Vnútri sa húsenica mení na motýľa.",
+   "zvuk": "kukla.mp3"
+  },
+  {
+   "objekt": "Motyl",
+   "text": "4. Motýľ – vidlochvost vyletí z kukly. Kruh sa uzatvára!",
+   "zvuk": "motyl_rec.mp3"
+  }
  ],
  "krokTlacidlo": "🦋 Životný cyklus →",
  "texty": {
@@ -41,5 +73,7 @@
   "pozadieStale": true,
   "rozpravanie": "uvod.mp3"
  },
- "podklad": { "obrazok": "podklad.jpg" }
+ "podklad": {
+  "obrazok": "podklad.jpg"
+ }
 }
