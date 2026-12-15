@@ -1,6 +1,6 @@
 {
  "nazov": "Ozubené kolesá",
- "verzia": "4",
+ "verzia": "5",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako sa ozubené kolesá navzájom roztáčajú!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -42,12 +42,12 @@
   },
   {
    "objekt": "VelkeMale",
-   "text": "3. Veľké točí malé – malé sa roztočí veľmi rýchlo.",
+   "text": "3. Veľké točí malé – kým sa veľké otočí raz, malé sa zatočí až 5-krát!",
    "zvuk": "velke_male.mp3"
   },
   {
    "objekt": "Retaz",
-   "text": "4. Reťaz – kolesá spojené reťazou sa točia rovnakým smerom.",
+   "text": "4. Reťaz – kým sa predné koleso otočí raz, zadné koliesko aj koleso bicykla 4-krát. Preto bicykel ide rýchlo.",
    "zvuk": "retaz.mp3"
   }
  ],
