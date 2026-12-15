@@ -1,6 +1,6 @@
 {
  "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
- "verzia": "4",
+ "verzia": "6",
  "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -124,7 +124,7 @@
   {
    "nazov": "Povstalecké",
    "farba": "#D7141A",
-   "hlaska": "Povstalecké znaky – Kombinovaná letka, letisko Tri Duby, september 1944",
+   "hlaska": "Povstalecké znaky lietadla Rudolfa Božíka – Kombinovaná letka, Tri Duby, september 1944",
    "textury": {
     "Znak_povst_kridlo": "povstalecky_kridlo.png",
     "Znak_povst_SOP": "povstalecky_SOP.png",
