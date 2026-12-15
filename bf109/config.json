@@ -1,6 +1,6 @@
 {
  "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
- "verzia": "3",
+ "verzia": "4",
  "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -116,7 +116,8 @@
   "pozadie": "hudba.mp3",
   "pozadieHlasitost": 0.4,
   "pozadiePocasReci": 0.15,
-  "pozadieStale": true
+  "pozadieStale": true,
+  "rozpravanie": "rozpravanie.mp3"
  },
  "kameraHD": false,
  "varianty": [
