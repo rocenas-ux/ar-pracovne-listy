@@ -1,6 +1,6 @@
 {
  "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
- "verzia": "1",
+ "verzia": "3",
  "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -56,7 +56,7 @@
  },
  "texty": {
   "hlaska": "Namier kameru na vyfarbenú omaľovánku",
-  "najdene": "Stíhačka letí! Ťukni na displej – urobí výkrut."
+  "najdene": "Stíhačka letí! Ťukni na displej – urobí výkrut. Dole prepneš znaky."
  },
  "zvuky": {
   "pohyb": {
@@ -118,5 +118,27 @@
   "pozadiePocasReci": 0.15,
   "pozadieStale": true
  },
- "kameraHD": false
+ "kameraHD": false,
+ "varianty": [
+  {
+   "nazov": "Povstalecké",
+   "farba": "#D7141A",
+   "hlaska": "Povstalecké znaky – Kombinovaná letka, letisko Tri Duby, september 1944",
+   "textury": {
+    "Znak_povst_kridlo": "povstalecky_kridlo.png",
+    "Znak_povst_SOP": "povstalecky_SOP.png",
+    "Znak_povst_trup": "povstalecky_trup.png"
+   }
+  },
+  {
+   "nazov": "Pred povstaním",
+   "farba": "#11457E",
+   "hlaska": "Znak slovenského letectva pred povstaním – modrý kríž s červeným kruhom",
+   "textury": {
+    "Znak_povst_kridlo": "slovensky_kriz.png",
+    "Znak_povst_SOP": "slovensky_kriz.png",
+    "Znak_povst_trup": "slovensky_kriz.png"
+   }
+  }
+ ]
 }
