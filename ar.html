@@ -28,7 +28,7 @@
            background:rgba(30,40,60,.9); color:#fff; border-radius:20px; padding:12px 18px; text-align:center; font-size:17px; }
   .panel.najdene { background:var(--akcent); }
   #ovladanie { position:fixed; top:14px; right:14px; z-index:25; display:flex; gap:8px; }
-  #znovaKresba { position:fixed; left:50%; transform:translateX(-50%); bottom:84px; z-index:25; font-size:16px; padding:10px 20px; }
+  #znovaKresba, #kresbaPrep { position:fixed; left:50%; transform:translateX(-50%); bottom:84px; z-index:25; font-size:16px; padding:10px 20px; }
   #krok { position:fixed; left:14px; top:14px; z-index:25; font-size:16px; padding:10px 18px; }
   .mindar-ui-overlay { display:none !important; }
   small { opacity:.6; font-size:12px; }
@@ -66,6 +66,7 @@
   <button id="odzaciatku" class="svetle">↺ Od začiatku</button>
 </div>
 <button id="znovaKresba" hidden>📸 Načítať kresbu znova</button>
+<button id="kresbaPrep" hidden>🎨 Moje farby</button>
 <div id="varianty" hidden></div>
 <button id="krok" hidden>Ďalší krok →</button>
 
@@ -79,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "12";
+const SABLONA = "13";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -478,13 +479,33 @@ async function start() {
 
     // prenos kresby (voliteľný): textúra sa dá na materiál s menom cfg.kresba.material
     let snimanie = null;
+    // cfg.kresba.naTlacidlo = { tlacidlo, spat, materialy: ["Kridlo"], krok: "Motyl" } – kresba sa načíta až po ťuknutí na tlačidlo
+    // a prenesie sa na materiály s danou predponou (UV0 = oblasť kresby, prirodzená textúra s alfou na UV1); tlačidlom sa dá vrátiť späť
+    const naTl = cfg.kresba && cfg.typ !== "2d" ? cfg.kresba.naTlacidlo : null;
+    const kresbaMat = new Map(), povodnyMat = new Map();
     if (cfg.kresba && cfg.typ !== "2d") {
       snimanie = pripravSnimanie(renderer, mindar.video, cfg.kresba, true);
-      let najdeny = 0;
+      if (naTl) {
+        const pred = naTl.materialy || ["Kridlo"];
+        obsah.gltf.scene.traverse((o) => {
+          if (!o.isMesh || kresbaMat.has(o.material) || !pred.some((x) => (o.material.name || "").startsWith(x))) return;
+          const km = o.material.clone();
+          km.defines = Object.assign({}, km.defines, { USE_UV: "" });
+          km.onBeforeCompile = (sh) => {
+            sh.uniforms.kresbaMap = { value: snimanie.textura };
+            sh.fragmentShader = "uniform sampler2D kresbaMap;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+              "#ifdef USE_MAP\n vec4 sDC = texture2D(map, vMapUv);\n diffuseColor *= vec4(texture2D(kresbaMap, vUv).rgb, sDC.a);\n#endif\n totalEmissiveRadiance += diffuseColor.rgb * 0.12;");
+          };
+          km.customProgramCacheKey = () => "kresbaNaTl";
+          km.roughness = 0.85; km.metalness = 0; km.envMapIntensity = 0.35;
+          kresbaMat.set(o.material, km); povodnyMat.set(km, o.material);
+        });
+      }
+      let najdeny = naTl ? 1 : 0;
       obsah.gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         for (const mat of [].concat(o.material)) {
-          if (mat.name === (cfg.kresba.material || "KRESBA")) {
+          if (!naTl && mat.name === (cfg.kresba.material || "KRESBA")) {
             mat.map = snimanie.textura; mat.emissiveMap = snimanie.textura;
             mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0.12;
             mat.roughness = 0.85; mat.metalness = 0; mat.envMapIntensity = 0.35; mat.color = new THREE.Color(0xffffff);
@@ -558,14 +579,36 @@ async function start() {
       $("#krok").textContent = cfg.krokTlacidlo || "Ďalší krok →";
       $("#krok").addEventListener("click", () => { odomkniZvuk(); krok = (krok + 1) % kroky.length; ukazKrok(); if (viditelnych) hrajKrok(); });
     }
-    let viditelnych = 0, odNajdenia = 0, hotovo = !snimanie, aktivna = null;
-    if (snimanie) $("#znovaKresba").addEventListener("click", () => { snimanie.znova(); hotovo = false; $("#znovaKresba").hidden = true; });
+    let viditelnych = 0, odNajdenia = 0, hotovo = !snimanie || !!naTl, aktivna = null, kresbaStav = "vyp";
+    function prepniKresbu(zap) {
+      const mapa = zap ? kresbaMat : povodnyMat;
+      polozky.forEach((pz) => pz.telo.traverse((o) => { if (o.isMesh && mapa.has(o.material)) o.material = mapa.get(o.material); }));
+    }
+    window.__kresbaStav = () => kresbaStav;
+    if (naTl) {
+      const tl = $("#kresbaPrep"); tl.hidden = false; tl.textContent = naTl.tlacidlo || "🎨 Moje farby";
+      tl.addEventListener("click", () => {
+        odomkniZvuk();
+        if (kresbaStav === "vyp") {
+          kresbaStav = "snima"; hotovo = false; snimanie.znova();
+          const ki = kroky.findIndex((k) => k.objekt === (naTl.krok || "Motyl"));
+          if (ki >= 0 && ki !== krok) { krok = ki; ukazKrok(); }
+          tl.textContent = naTl.zrusit || "✋ Zrušiť";
+          hint.textContent = viditelnych ? T.kresbaCakaj : T.hlaska;
+        } else {
+          if (kresbaStav === "zap") prepniKresbu(false);
+          kresbaStav = "vyp"; hotovo = true; tl.textContent = naTl.tlacidlo || "🎨 Moje farby";
+          hint.textContent = viditelnych ? (naTl.spatHlaska || T.najdene) : T.hlaska;
+        }
+      });
+    }
+    if (snimanie && !naTl) $("#znovaKresba").addEventListener("click", () => { snimanie.znova(); hotovo = false; $("#znovaKresba").hidden = true; });
     ukazKrok();
     polozky.forEach((pz) => {
       pz.kotva.onTargetFound = () => {
         viditelnych++; odNajdenia = 0; aktivna = pz;
         hint.classList.add("najdene");
-        hint.textContent = hotovo ? (snimanie ? T.kresbaHotovo : T.najdene) : T.kresbaCakaj;
+        hint.textContent = hotovo ? (snimanie && (!naTl || kresbaStav === "zap") ? T.kresbaHotovo : T.najdene) : T.kresbaCakaj;
         hrajPozadie();
         if (!rozpravaneUz) { if (buf.rozpravanie) hrajRozpravanie(); else hrajKrok(); }
       };
@@ -614,9 +657,10 @@ async function start() {
     renderer.setAnimationLoop(() => {
       const dt = Math.min(hodiny.getDelta(), 0.1), t = hodiny.elapsedTime;
       if (viditelnych) odNajdenia += dt;
-      if (snimanie && aktivna) {
+      if (snimanie && aktivna && (!naTl || kresbaStav === "snima")) {
         const st = snimanie.krok(aktivna.kotva.group, camera, $("#ar"));
         if (st < 1) hint.textContent = st === 0 ? T.kresbaCakaj : `Načítavam tvoju kresbu… ${Math.round(st * 100)} %`;
+        else if (naTl) { kresbaStav = "zap"; hotovo = true; prepniKresbu(true); hint.textContent = T.kresbaHotovo; $("#kresbaPrep").textContent = naTl.spat || "🦋 Skutočné farby"; }
         else if (!hotovo) { hotovo = true; hint.textContent = T.kresbaHotovo; $("#znovaKresba").hidden = false; }
       }
       const e = cfg.vzlet ? 1 - Math.pow(1 - Math.min(1, odNajdenia / 1.2), 3) : 1;
