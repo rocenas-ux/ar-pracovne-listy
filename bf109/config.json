@@ -1,0 +1,122 @@
+{
+ "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
+ "verzia": "1",
+ "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
+ "paticka": "Múzeum SNP",
+ "farby": {
+  "hlavna": "#95012F",
+  "akcent": "#D98A1F"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "mierka": 0.05,
+ "posun": [
+  0,
+  0.03
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0.22,
+ "vzlet": true,
+ "vznasanie": 0.15,
+ "kmitanie": 0,
+ "rotory": [
+  {
+   "objekt": "Vrtula_os",
+   "os": "z",
+   "rychlost": 40
+  }
+ ],
+ "oblaky": {
+  "pocet": 8,
+  "rozsah": [
+   14,
+   -2,
+   11,
+   18
+  ],
+  "rychlost": 5,
+  "velkost": 6,
+  "nepriehladnost": 0.38
+ },
+ "vykrut": {
+  "objekt": "Bf109_LET",
+  "os": "z",
+  "trvanie": 1.5,
+  "zvuk": 1.35
+ },
+ "podklad": {
+  "obrazok": "zem.jpg",
+  "sirka": 1,
+  "vyska": 1.1633,
+  "stred": [
+   0,
+   0
+  ]
+ },
+ "texty": {
+  "hlaska": "Namier kameru na vyfarbenú omaľovánku",
+  "najdene": "Stíhačka letí! Ťukni na displej – urobí výkrut."
+ },
+ "zvuky": {
+  "pohyb": {
+   "zvuk": "motor.mp3",
+   "snimky": 288,
+   "fps": 24,
+   "hlasitost": 0.4,
+   "pocasReci": 0.45,
+   "priebeh": [
+    [
+     0,
+     0.7,
+     1
+    ],
+    [
+     164,
+     0.7,
+     1
+    ],
+    [
+     172,
+     0.8,
+     1.04
+    ],
+    [
+     206,
+     1.25,
+     1.32
+    ],
+    [
+     216,
+     1.2,
+     1.3
+    ],
+    [
+     240,
+     0.85,
+     1.05
+    ],
+    [
+     264,
+     0.7,
+     0.98
+    ],
+    [
+     276,
+     0.7,
+     1
+    ],
+    [
+     288,
+     0.7,
+     1
+    ]
+   ]
+  },
+  "pozadie": "hudba.mp3",
+  "pozadieHlasitost": 0.4,
+  "pozadiePocasReci": 0.15,
+  "pozadieStale": true
+ },
+ "kameraHD": false
+}
