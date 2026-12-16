@@ -80,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "15";
+const SABLONA = "16";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -217,6 +217,7 @@ function hrajRozpravanie(kluc = "rozpravanie") {
   rozpravanie.start();
   rozpravaneUz = true;
   $("#ovladanie").hidden = false;
+  if (cfg.bezPauzy) $("#pauza").style.display = "none";      // cfg.bezPauzy: true – bez tlačidla Pauza
 }
 $("#pauza").addEventListener("click", () => {
   if (!actx) return;
