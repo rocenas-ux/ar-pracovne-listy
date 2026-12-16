@@ -80,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "17";
+const SABLONA = "18";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -301,6 +301,30 @@ function pripravSnimanie(renderer, video, kresba, preGltf) {
   }
   function znova() { pocet = 0; pokojnych = 0; predRohy = null; }
   return { textura: rtVysledok.texture, krok, znova };
+}
+
+// ---------------- obloha pre odlesky laku (vykreslená v prehliadači, nič sa nesťahuje) ----------------
+let _obloha = null;
+function oblohaPreOdlesky(renderer) {
+  if (_obloha) return _obloha;
+  const W = 512, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, "#3f7fd0"); gr.addColorStop(0.45, "#8dbbe8"); gr.addColorStop(0.62, "#d6e8f6"); gr.addColorStop(1, "#a9bccb");
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let sd = 7; const nah = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) {                       // mäkké oblaky
+    const x = nah() * W, y = H * (0.18 + nah() * 0.42), r = 14 + nah() * 30;
+    for (let k = 0; k < 5; k++) {
+      const cx = x + (nah() - 0.5) * r * 2.2, cy = y + (nah() - 0.5) * r * 0.6, rr = r * (0.5 + nah() * 0.6);
+      const rg = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      rg.addColorStop(0, "rgba(255,255,255,0.85)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = rg; g.beginPath(); g.ellipse(cx, cy, rr * 1.6, rr, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  _obloha = new THREE.PMREMGenerator(renderer).fromEquirectangular(t).texture;
+  return _obloha;
 }
 
 // ---------------- podklad pod animáciou ----------------
@@ -577,12 +601,16 @@ async function start() {
         telo.add(otocka);
         rotory = pripravRotory(model);
         // cfg.lesk = { materialy: ["Lak", "Trup"], drsnost: 0.4, kov: 0.15, odlesky: 1.4 } – saténový lesk laku (podľa začiatku mena materiálu)
+        // cfg.lesk.obloha: true – lak odráža modrú oblohu s oblakmi namiesto sivej miestnosti
+        const envObloha = cfg.lesk && cfg.lesk.obloha ? oblohaPreOdlesky(renderer) : null;
         if (cfg.lesk) model.traverse((o) => {
           if (!o.isMesh) return;
           for (const mt of [].concat(o.material)) {
             if (!(cfg.lesk.materialy || []).some((x) => (mt.name || "").startsWith(x))) continue;
             mt.roughness = cfg.lesk.drsnost ?? 0.4; mt.metalness = cfg.lesk.kov ?? 0.15;
-            mt.envMapIntensity = cfg.lesk.odlesky ?? 1.4; mt.needsUpdate = true;
+            mt.envMapIntensity = cfg.lesk.odlesky ?? 1.4;
+            if (envObloha) mt.envMap = envObloha;
+            mt.needsUpdate = true;
           }
         });
         if (cfg.vykrut) { vykrutUzol = model.getObjectByName(cfg.vykrut.objekt) || null; if (vykrutUzol) vykrutQ0 = vykrutUzol.quaternion.clone(); else console.warn("Výkrut: uzol sa nenašiel", cfg.vykrut.objekt); }
