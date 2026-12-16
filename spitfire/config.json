@@ -1,6 +1,6 @@
 {
  "nazov": "Spitfire – stíhačka nad oblakmi",
- "verzia": "8",
+ "verzia": "9",
  "uvod": "Vyfarbi lietadlo, ťukni na tlačidlo a namier telefón na obrázok. Spitfire vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -170,5 +170,19 @@
   "trvanie": 1.5,
   "zvuk": 1.35
  },
- "stabilizacia": true
+ "stabilizacia": true,
+ "lesk": {
+  "materialy": [
+   "Lak_",
+   "Trup_PBR",
+   "Kridlo_PBR",
+   "Chvost_PBR",
+   "Kridlo_projekcia_PBR",
+   "Vrtulovy_kuzel",
+   "Vrtula_listy"
+  ],
+  "drsnost": 0.42,
+  "kov": 0.05,
+  "odlesky": 1.0
+ }
 }

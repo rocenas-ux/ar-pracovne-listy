@@ -80,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "16";
+const SABLONA = "17";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -576,6 +576,15 @@ async function start() {
         if ((cfg.orientacia || "stoji") === "stoji") otocka.rotation.x = Math.PI / 2;
         telo.add(otocka);
         rotory = pripravRotory(model);
+        // cfg.lesk = { materialy: ["Lak", "Trup"], drsnost: 0.4, kov: 0.15, odlesky: 1.4 } – saténový lesk laku (podľa začiatku mena materiálu)
+        if (cfg.lesk) model.traverse((o) => {
+          if (!o.isMesh) return;
+          for (const mt of [].concat(o.material)) {
+            if (!(cfg.lesk.materialy || []).some((x) => (mt.name || "").startsWith(x))) continue;
+            mt.roughness = cfg.lesk.drsnost ?? 0.4; mt.metalness = cfg.lesk.kov ?? 0.15;
+            mt.envMapIntensity = cfg.lesk.odlesky ?? 1.4; mt.needsUpdate = true;
+          }
+        });
         if (cfg.vykrut) { vykrutUzol = model.getObjectByName(cfg.vykrut.objekt) || null; if (vykrutUzol) vykrutQ0 = vykrutUzol.quaternion.clone(); else console.warn("Výkrut: uzol sa nenašiel", cfg.vykrut.objekt); }
         oblaky = pridajOblaky(model);
         if (obsah.gltf.animations.length) {
