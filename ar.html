@@ -80,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "14";
+const SABLONA = "15";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -320,23 +320,25 @@ function pridajPodklad(p, kresba, kotvy) {
   }
 }
 
-// ---------------- naklonenie potiahnutím prsta hore/dole (jedným prstom; ťuknutie, tlačidlá ani dva prsty ho nespúšťajú) ----------------
+// ---------------- naklonenie potiahnutím prsta vo všetkých smeroch (jedným prstom; ťuknutie, tlačidlá ani dva prsty ho nespúšťajú) ----------------
+// hore/dole = naklon dopredu/dozadu, doľava/doprava = naklon nabok
 function pripojNaklon(max = 1.3, citlivost = 0.0045) {
-  const st = { ciel: 0, hodnota: 0 };
-  let id = null, y0 = 0, c0 = 0, prstov = 0;
+  const st = { ciel: 0, hodnota: 0, cielY: 0, hodnotaY: 0 };
+  let id = null, y0 = 0, c0 = 0, x0 = 0, c0y = 0, prstov = 0;
   const naOvladaci = (e) => e.target.closest && e.target.closest("button, a, input, #start, #zoom, #ovladanie, #varianty");
   document.addEventListener("pointerdown", (e) => {
     prstov++;
     if (naOvladaci(e) || prstov > 1) { id = null; return; }
-    id = e.pointerId; y0 = e.clientY; c0 = st.ciel;
+    id = e.pointerId; y0 = e.clientY; c0 = st.ciel; x0 = e.clientX; c0y = st.cielY;
   });
   document.addEventListener("pointermove", (e) => {
     if (e.pointerId !== id || prstov > 1) return;
     st.ciel = Math.max(-max, Math.min(max, c0 + (y0 - e.clientY) * citlivost));   // hore = naklon dozadu
+    st.cielY = Math.max(-max, Math.min(max, c0y + (e.clientX - x0) * citlivost));  // doprava = naklon doprava
   });
   const koniec = (e) => { prstov = Math.max(0, prstov - 1); if (e.pointerId === id) id = null; };
   document.addEventListener("pointerup", koniec); document.addEventListener("pointercancel", koniec);
-  st.krok = (dt) => { st.hodnota += (st.ciel - st.hodnota) * Math.min(1, dt * 10); return st.hodnota; };   // plynulo
+  st.krok = (dt) => { const k = Math.min(1, dt * 10); st.hodnota += (st.ciel - st.hodnota) * k; st.hodnotaY += (st.cielY - st.hodnotaY) * k; return st.hodnota; };   // plynulo
   return st;
 }
 
@@ -679,7 +681,7 @@ async function start() {
     const hodiny = new THREE.Clock(), kam = new THREE.Vector3(), qa = new THREE.Quaternion(), hore = new THREE.Vector3(0, 1, 1).normalize();
     const pevnyUhol = parseFloat(new URLSearchParams(location.search).get("uhol"));   // len na testovanie
     let uhol = 0;
-    // cfg.naklon = { max: 1.3, citlivost: 0.0045 } – potiahnutím prsta hore/dole sa objekt nakloní (napr. minca)
+    // cfg.naklon = { max: 1.3, citlivost: 0.0045 } – potiahnutím prsta v ľubovoľnom smere sa objekt nakloní (minca, motýľ…)
     const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045) : null;
     window.__naklon = naklon;
     renderer.setAnimationLoop(() => {
@@ -736,8 +738,8 @@ async function start() {
           pz.telo.position.z = e * (cfg.vznasanie ?? 0) + (cfg.kmitanie ?? 0) * Math.sin(t * 2.2) * e;
           const os = cfg.osOtacania || "zvisla";            // "zvisla" = okolo kolmice k papieru, "vodorovna" = ako hodená minca
           const a = isNaN(pevnyUhol) ? uhol * e : pevnyUhol;
-          const nk = naklon ? naklon.hodnota : 0;
-          if (os === "vodorovna") pz.telo.rotation.set(nk, a, 0); else pz.telo.rotation.set(nk, 0, a);
+          const nk = naklon ? naklon.hodnota : 0, nky = naklon ? naklon.hodnotaY : 0;
+          if (os === "vodorovna") pz.telo.rotation.set(nk, a, -nky); else pz.telo.rotation.set(nk, nky, a);
         }
       }
       renderer.render(scene, camera);
