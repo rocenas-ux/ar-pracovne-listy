@@ -80,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "18";
+const SABLONA = "19";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -301,6 +301,29 @@ function pripravSnimanie(renderer, video, kresba, preGltf) {
   }
   function znova() { pocet = 0; pokojnych = 0; predRohy = null; }
   return { textura: rtVysledok.texture, krok, znova };
+}
+
+// ---------------- lietadlo nad zemou: najnižší bod objektu výkrutu musí ostať nad papierom ----------------
+const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4(), _v = new THREE.Vector3();
+function drzNadZemou(pz, rezerva = 0.012) {
+  if (!pz.rohy) {                                    // raz: rohy ohraničenia každej časti lietadla
+    pz.rohy = [];
+    pz.vykrutUzol.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const { min, max } = o.geometry.boundingBox, r = [];
+      for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) r.push(new THREE.Vector3(x, y, z));
+      pz.rohy.push([o, r]);
+    });
+  }
+  pz.stojan.updateMatrixWorld(true);
+  _inv.copy(pz.stojan.matrixWorld).invert();
+  let najnizsie = Infinity;
+  for (const [o, r] of pz.rohy) {
+    _m.multiplyMatrices(_inv, o.matrixWorld);
+    for (const c of r) najnizsie = Math.min(najnizsie, _v.copy(c).applyMatrix4(_m).z);
+  }
+  if (najnizsie < rezerva) pz.telo.position.z += rezerva - najnizsie;
 }
 
 // ---------------- obloha pre odlesky laku (vykreslená v prehliadači, nič sa nesťahuje) ----------------
@@ -778,6 +801,7 @@ async function start() {
           const a = isNaN(pevnyUhol) ? uhol * e : pevnyUhol;
           const nk = naklon ? naklon.hodnota : 0, nky = naklon ? naklon.hodnotaY : 0;
           if (os === "vodorovna") pz.telo.rotation.set(nk, a, -nky); else pz.telo.rotation.set(nk, nky, a);
+          if (pz.vykrutUzol) drzNadZemou(pz);              // krídlo pri výkrute (aj pri zväčšení) nezajde pod papier
         }
       }
       renderer.render(scene, camera);
