@@ -1,6 +1,6 @@
 {
  "nazov": "1 Kčs – koruna československá",
- "verzia": "1",
+ "verzia": "2",
  "uvod": "Namier telefón na vyfarbené mesto a pozri, ako sa nad ním objaví koruna československá – minca tvojich starých rodičov!",
  "paticka": "Ukážka AR materiálu",
  "farby": {
@@ -26,6 +26,10 @@
  "kameraHD": false,
  "mierka": 0.27,
  "zvuky": {
+  "pozadie": "hudba.mp3",
+  "pozadieHlasitost": 0.45,
+  "pozadiePocasReci": 0.18,
+  "pozadieStale": true,
   "rozpravanie": "rozpravanie.mp3"
  },
  "naklon": {
