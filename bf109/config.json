@@ -1,6 +1,6 @@
 {
  "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
- "verzia": "7",
+ "verzia": "8",
  "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -141,5 +141,6 @@
     "Znak_povst_trup": "slovensky_kriz.png"
    }
   }
- ]
+ ],
+ "stabilizacia": true
 }

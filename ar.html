@@ -80,7 +80,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "13";
+const SABLONA = "14";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -475,6 +475,34 @@ async function start() {
 
     const markery = cfg.markery || [{}];
     const kotvy = markery.map((m, i) => mindar.addAnchor(i));
+    // cfg.stabilizacia: true | { skok: 0.12, uhol: 12, potvrdenie: 3, tlmenie: 0.5 }
+    // Tlmí chvenie a ignoruje ojedinelý chybný odhad polohy (model „poskočí“) – pomáha pri listoch,
+    // kde má marker málo záchytných bodov. Skutočný pohyb sa prijme, ak trvá aspoň `potvrdenie` snímok.
+    if (cfg.stabilizacia) {
+      const st = cfg.stabilizacia === true ? {} : cfg.stabilizacia;
+      const MAX_POS = st.skok ?? 0.12, MAX_UHOL = (st.uhol ?? 12) * Math.PI / 180;
+      const POTVRD = st.potvrdenie ?? 3, TLM = st.tlmenie ?? 0.5;
+      kotvy.forEach((k) => {
+        const sp = new THREE.Vector3(), sq = new THREE.Quaternion(), ss = new THREE.Vector3();
+        const rp = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3();
+        let ma = false, mimo = 0;
+        k.onTargetUpdate = () => {
+          if (!k.group.visible) { ma = false; return; }
+          k.group.matrix.decompose(rp, rq, rs);
+          if (!ma) { sp.copy(rp); sq.copy(rq); ss.copy(rs); ma = true; mimo = 0; return; }
+          const d = rp.distanceTo(sp) / (ss.x || 1), u = sq.angleTo(rq);
+          const pomer = Math.max(d / MAX_POS, u / MAX_UHOL);
+          if (pomer > 1 && ++mimo < POTVRD) {
+            k.group.matrix.compose(sp, sq, ss);           // ojedinelý skok – podrž poslednú dobrú polohu
+            return;
+          }
+          const a = mimo >= POTVRD ? 1 : Math.min(1, TLM + (1 - TLM) * pomer);
+          mimo = 0;
+          sp.lerp(rp, a); sq.slerp(rq, a); ss.lerp(rs, a);
+          k.group.matrix.compose(sp, sq, ss);
+        };
+      });
+    }
     await mindar.start();
 
     // prenos kresby (voliteľný): textúra sa dá na materiál s menom cfg.kresba.material
