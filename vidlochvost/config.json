@@ -1,6 +1,6 @@
 {
  "nazov": "Vidlochvost feniklový",
- "verzia": "3",
+ "verzia": "4",
  "uvod": "Vyfarbi motýľa a namier naň telefón – vyletí z papiera! Potom ťukni na 🎨 Moje farby.",
  "paticka": "Objav v EDU",
  "farby": {
@@ -81,5 +81,7 @@
   ],
   "sirka": 0.651629,
   "vyska": 0.632832
- }
+ },
+ "stabilizacia": true,
+ "missTolerance": 20
 }
