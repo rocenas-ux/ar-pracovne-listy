@@ -1,0 +1,46 @@
+{
+ "nazov": "Vozík z Nižnej Myšle",
+ "verzia": "1",
+ "uvod": "Namier telefón na obrázok osady z doby bronzovej a pozri, kto ti ukáže svoju hračku!",
+ "paticka": "Objav vEDU",
+ "farby": {
+  "hlavna": "#2B2622",
+  "akcent": "#A0754A"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "vyska": 0.32,
+ "posun": [0, 0],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0,
+ "vzlet": true,
+ "vznasanie": 0.12,
+ "kmitanie": 0.008,
+ "kameraHD": false,
+ "naklon": {
+  "max": 100,
+  "citlivost": 0.009
+ },
+ "video": {
+  "subor": "video.mp4",
+  "sirka": 1.0,
+  "pomer": 0.5625,
+  "kluc": "#0e8a28",
+  "prah": 0.13,
+  "makkost": 0.06,
+  "okraj": [0.05, 0.05, 0.08, 0.05],
+  "tlacidlo": "🔍 Preskúmať vozík",
+  "spat": "🎬 Späť na video",
+  "hlaskaModel": "Potiahni prstom a otáčaj vozíkom na všetky strany"
+ },
+ "texty": {
+  "hlaska": "Namier kameru na obrázok osady",
+  "najdene": "Ahoj! Pozri, akú mám hračku – hlinený vozík!"
+ },
+ "zvuky": {
+  "pozadie": "hudba.mp3",
+  "pozadieHlasitost": 0.55,
+  "pozadieStale": true
+ }
+}
