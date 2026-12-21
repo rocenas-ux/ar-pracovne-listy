@@ -1,6 +1,6 @@
 {
  "nazov": "Vozík z Nižnej Myšle",
- "verzia": "1",
+ "verzia": "2",
  "uvod": "Namier telefón na obrázok osady z doby bronzovej a pozri, kto ti ukáže svoju hračku!",
  "paticka": "Objav vEDU",
  "farby": {
@@ -9,18 +9,30 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "vyska": 0.32,
- "posun": [0, 0],
+ "vyska": 0.3,
+ "posun": [
+  0,
+  0
+ ],
  "orientacia": "stoji",
  "osOtacania": "zvisla",
  "otacanie": 0,
  "vzlet": true,
- "vznasanie": 0.12,
+ "vznasanie": 0.22,
  "kmitanie": 0.008,
  "kameraHD": false,
  "naklon": {
   "max": 100,
-  "citlivost": 0.009
+  "citlivost": 0.009,
+  "smer": [
+   -1,
+   1
+  ],
+  "start": [
+   -1.5708,
+   0
+  ],
+  "okoloOsi": true
  },
  "video": {
   "subor": "video.mp4",
@@ -29,10 +41,16 @@
   "kluc": "#0e8a28",
   "prah": 0.13,
   "makkost": 0.06,
-  "okraj": [0.05, 0.05, 0.08, 0.05],
+  "okraj": [
+   0.05,
+   0.05,
+   0.08,
+   0.1
+  ],
   "tlacidlo": "🔍 Preskúmať vozík",
   "spat": "🎬 Späť na video",
-  "hlaskaModel": "Potiahni prstom a otáčaj vozíkom na všetky strany"
+  "hlaskaModel": "Potiahni prstom a otáčaj vozíkom. Drž tlačidlo a vozík sa točí dookola.",
+  "zdvih": 0
  },
  "texty": {
   "hlaska": "Namier kameru na obrázok osady",
@@ -42,5 +60,10 @@
   "pozadie": "hudba.mp3",
   "pozadieHlasitost": 0.55,
   "pozadieStale": true
+ },
+ "stred": true,
+ "otocTlacidlo": {
+  "text": "🔄 Drž a otáčaj",
+  "rychlost": 1.4
  }
 }
