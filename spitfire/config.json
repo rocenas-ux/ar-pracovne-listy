@@ -1,6 +1,6 @@
 {
  "nazov": "Spitfire – stíhačka nad oblakmi",
- "verzia": "12",
+ "verzia": "13",
  "uvod": "Vyfarbi lietadlo, ťukni na tlačidlo a namier telefón na obrázok. Spitfire vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -45,15 +45,8 @@
    "farba": "#4B533C",
    "hlaska": "RAF denný stíhač: Dark Green, Ocean Grey a Medium Sea Grey",
    "textury": {
-    "Trup_PBR": "fus_A.jpg",
-    "Kridlo_PBR": "wing_A.jpg",
-    "Chvost_PBR": "tail_A.jpg"
-   },
-   "farby": {
-    "Lak_horny": "#4B533C",
-    "Kridlo_projekcia_PBR": "#4B533C",
-    "Lak_spodny": "#8D969C",
-    "Vrtulovy_kuzel": "#A5B8A4"
+    "Trup_PBR": "trup_A.jpg",
+    "Kridlo_PBR": "kridlo_A.jpg"
    }
   },
   {
@@ -61,15 +54,8 @@
    "farba": "#9E8156",
    "hlaska": "Púštna kamufláž zo Stredomoria: piesková a hnedá, zospodu nebeská modrá",
    "textury": {
-    "Trup_PBR": "fus_B.jpg",
-    "Kridlo_PBR": "wing_B.jpg",
-    "Chvost_PBR": "tail_B.jpg"
-   },
-   "farby": {
-    "Lak_horny": "#9E8156",
-    "Kridlo_projekcia_PBR": "#9E8156",
-    "Lak_spodny": "#6889A8",
-    "Vrtulovy_kuzel": "#8C322B"
+    "Trup_PBR": "trup_B.jpg",
+    "Kridlo_PBR": "kridlo_B.jpg"
    }
   },
   {
@@ -77,15 +63,8 @@
    "farba": "#8D969C",
    "hlaska": "Výšková kamufláž: zhora Medium Sea Grey, zospodu tmavomodrá",
    "textury": {
-    "Trup_PBR": "fus_C.jpg",
-    "Kridlo_PBR": "wing_C.jpg",
-    "Chvost_PBR": "tail_C.jpg"
-   },
-   "farby": {
-    "Lak_horny": "#8D969C",
-    "Kridlo_projekcia_PBR": "#8D969C",
-    "Lak_spodny": "#445C6E",
-    "Vrtulovy_kuzel": "#445C6E"
+    "Trup_PBR": "trup_C.jpg",
+    "Kridlo_PBR": "kridlo_C.jpg"
    }
   }
  ],
@@ -173,17 +152,23 @@
  "stabilizacia": true,
  "lesk": {
   "materialy": [
-   "Lak_",
    "Trup_PBR",
    "Kridlo_PBR",
-   "Chvost_PBR",
-   "Kridlo_projekcia_PBR",
-   "Vrtulovy_kuzel",
-   "Vrtula_listy"
+   "Lak_diely"
   ],
-  "drsnost": 0.42,
-  "kov": 0.05,
+  "drsnost": 1,
+  "kov": 1,
   "odlesky": 0.7,
   "obloha": true
+ },
+ "naklananie": {
+  "uhol": 18,
+  "snimky": [
+   0,
+   168
+  ],
+  "slucka": 288,
+  "fps": 24,
+  "smer": -1
  }
 }
