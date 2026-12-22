@@ -84,7 +84,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "21";
+const SABLONA = "22";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -797,7 +797,7 @@ async function start() {
       document.addEventListener("pointerup", koniec);
       document.addEventListener("pointercancel", (e) => { prsty.delete(e.pointerId); if (!prsty.size) viacPrstov = false; });
     }
-    const qVykrut = new THREE.Quaternion(), osVykrutu = new THREE.Vector3(
+    const qVykrut = new THREE.Quaternion(), qNaklon = new THREE.Quaternion(), osVykrutu = new THREE.Vector3(
       cfg.vykrut && cfg.vykrut.os === "x" ? 1 : 0, cfg.vykrut && cfg.vykrut.os === "y" ? 1 : 0, !cfg.vykrut || (cfg.vykrut.os || "z") === "z" ? 1 : 0);
     renderer.domElement.addEventListener("pointerdown", (e) => {
       if (!viditelnych || cfg.vykrut) return;
@@ -858,6 +858,15 @@ async function start() {
         if (pz.mixer) pz.mixer.update(dt);
         if (pz.vykrutUzol) {
           if (!pz.mixer) pz.vykrutUzol.quaternion.copy(pz.vykrutQ0);
+          // cfg.naklananie = { uhol: 18, snimky: [0, 168], slucka: 288, fps: 24, smer: -1 } – plynulý náklon nabok na obe strany
+          // (pripočíta sa k náklonu v animácii modelu), aby bolo lietadlo pri pohľade zhora vidieť aj z profilu
+          if (cfg.naklananie) {
+            const N = cfg.naklananie, f = ((pz.mixer ? pz.mixer.time : t) * (N.fps || 24)) % (N.slucka || 288), [od, po] = N.snimky || [0, 168];
+            if (f >= od && f <= po) {
+              const s = Math.sin(2 * Math.PI * (f - od) / (po - od));
+              pz.vykrutUzol.quaternion.multiply(qNaklon.setFromAxisAngle(osVykrutu, (N.smer ?? -1) * (N.uhol ?? 18) * Math.PI / 180 * s));
+            }
+          }
           if (vykrut) {
             const u = Math.min(1, vykrut.cas / (cfg.vykrut.trvanie ?? 1.5)), e = u * u * (3 - 2 * u);   // plynulý rozbeh aj dobeh
             pz.vykrutUzol.quaternion.multiply(qVykrut.setFromAxisAngle(osVykrutu, vykrutSmer * 2 * Math.PI * e));
