@@ -85,7 +85,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "23";
+const SABLONA = "24";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -237,10 +237,12 @@ function zastavRozpravanie() {
   if (r) { try { r.stop(); } catch (e) {} }
 }
 // zvuk videa (cfg.video.zvuk) hrá cez Web Audio zladený s obrazom – dva zvuky z HTML značiek naraz na iPhone nehrajú
+let priPauze = null;                                           // pauza zastaví aj video (nastaví sa v start)
 let vz = null, vzGain = null, vzT0 = 0, vzKontrola = 0;
 function zvukVidea(video, ma) {
   if (!actx || !buf.video) return;
   if (!ma || video.paused || video.readyState < 2) { if (vz) { try { vz.stop(); } catch (e) {} vz = null; } return; }
+  if (vzGain) vzGain.gain.setTargetAtTime((cfg.video.hlasitost ?? 1) * (hovori ? cfg.video.hlasitostPocasReci ?? 0.5 : 1), actx.currentTime, 0.2);   // počas komentára tichšie
   const L = video.duration || buf.video.duration, ct = video.currentTime, teraz = actx.currentTime;
   if (vz) {
     let d = ((teraz - vzT0) % L) - ct; if (d > L / 2) d -= L; if (d < -L / 2) d += L;
@@ -257,8 +259,9 @@ $("#pauza").addEventListener("click", () => {
   pauza = !pauza;
   if (pauza) { actx.suspend(); $("#pauza").textContent = "▶ Pokračovať"; }
   else { actx.resume(); $("#pauza").textContent = "⏸ Pauza"; }
+  if (priPauze) priPauze();
 });
-$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(posledny); });
+$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(posledny); if (priPauze) priPauze(); });
 document.addEventListener("pointerdown", () => { if (actx && actx.state !== "running" && !pauza) actx.resume(); }, true);
 
 // ---------------- prenos kresby z papiera ----------------
@@ -836,15 +839,17 @@ async function start() {
     }
     let rezim = video ? "video" : "model";
     const usporne = !!(video && cfg.video.alfa);               // video beží (a hrá), len keď ho naozaj vidno – šetrí batériu a výkon
+    const komentarPriVideu = usporne && !!cfg.video.rozpravanie; // cfg.video.rozpravanie: true – komentár začne už pri videu a pokračuje aj pri modeli
+    if (usporne) priPauze = () => { if (pauza || rezim !== "video" || !viditelnych) video.pause(); else video.play().catch(() => {}); };
     function nastavRezim(r) {
       rezim = r;
       if (usporne) {
         pozadieVideo = r === "video" ? cfg.video.pozadieHlasitost ?? null : null;
         if (pauza) { pauza = false; if (actx) actx.resume(); $("#pauza").textContent = "⏸ Pauza"; }
-        if (r === "video") { zastavRozpravanie(); if (viditelnych) video.play().catch(() => {}); } else video.pause();
-        if (pozadieGain) pozadieGain.gain.setTargetAtTime(hlPozadia(), actx.currentTime, 0.3);
-        if (r === "model" && viditelnych && !dohovorene) hrajRozpravanie();
-        $("#ovladanie").hidden = r === "video" || !rozpravaneUz;
+        if (r === "video") { if (!komentarPriVideu) zastavRozpravanie(); if (viditelnych) video.play().catch(() => {}); } else video.pause();
+        if (pozadieGain) pozadieGain.gain.setTargetAtTime(hovori ? Z.pozadiePocasReci ?? 0.12 : hlPozadia(), actx.currentTime, 0.3);
+        if (r === "model" && viditelnych && !dohovorene && !hovori) hrajRozpravanie();
+        $("#ovladanie").hidden = (r === "video" && !komentarPriVideu) || !rozpravaneUz;
       }
       polozky.forEach((pz) => { pz.telo.visible = r === "model"; if (pz.videoSkup) pz.videoSkup.visible = r === "video"; });
       $("#videoPrep").textContent = r === "video" ? (cfg.video.tlacidlo || "🔍 Preskúmať") : (cfg.video.spat || "🎬 Späť na video");
@@ -865,10 +870,10 @@ async function start() {
         viditelnych++; odNajdenia = 0; aktivna = pz;
         hint.classList.add("najdene");
         hint.textContent = hotovo ? (snimanie && (!naTl || kresbaStav === "zap") ? T.kresbaHotovo : (rezim === "model" && cfg.video ? (cfg.video.hlaskaModel || T.najdene) : T.najdene)) : T.kresbaCakaj;
-        if (video && (!usporne || rezim === "video")) video.play().catch(() => {});
+        if (video && (!usporne || (rezim === "video" && !pauza))) video.play().catch(() => {});
         if (pz.videoSkup && pz.videoSkup.userData.vynuluj) pz.videoSkup.userData.vynuluj();
         hrajPozadie();
-        if (!rozpravaneUz && !(usporne && rezim === "video")) { if (buf.rozpravanie) hrajRozpravanie(); else hrajKrok(); }
+        if (!rozpravaneUz && (!usporne || komentarPriVideu || rezim !== "video")) { if (buf.rozpravanie) hrajRozpravanie(); else hrajKrok(); }
       };
       pz.kotva.onTargetLost = () => {
         viditelnych = Math.max(0, viditelnych - 1);

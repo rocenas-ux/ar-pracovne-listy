@@ -1,6 +1,6 @@
 {
  "nazov": "BIATEC – platidlo Keltov",
- "verzia": "11",
+ "verzia": "12",
  "uvod": "Namier telefón na keltské sídlisko a pozri, ako kováč vyrazí vzácnu striebornú mincu Biatec!",
  "paticka": "Ukážka AR materiálu",
  "farby": {
@@ -78,6 +78,8 @@
   },
   "tlacidlo": "🔍 Pozrieť detail mince",
   "spat": "🎬 Späť na kováča",
-  "hlaskaModel": "Otáčaj mincou potiahnutím prsta"
+  "hlaskaModel": "Otáčaj mincou potiahnutím prsta",
+  "rozpravanie": true,
+  "hlasitostPocasReci": 0.45
  }
 }
