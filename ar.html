@@ -91,7 +91,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "33";
+const SABLONA = "34";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -130,7 +130,7 @@ const V = cfg.verzia || "1";
 try {
   const zv = cfg.zvuky || {};
   const subory = [cfg.marker || "targets.mind", cfg.model, cfg.video && !cfg.video.alfa && cfg.video.subor, cfg.video && cfg.video.zvuk, cfg.video && cfg.video.zvukModelu, cfg.video && cfg.video.pozadie && cfg.video.pozadie.obrazok, cfg.sprite, zv.rozpravanie, zv.pozadie, zv.pohyb && zv.pohyb.zvuk,
-                  ...(cfg.kroky || []).map((k) => k.zvuk), cfg.podklad && cfg.podklad.obrazok].filter(Boolean);
+                  ...(cfg.kroky || []).map((k) => k.zvuk), cfg.podklad && cfg.podklad.obrazok, cfg.podstava && cfg.podstava.obrazok].filter(Boolean);
   for (const f of subory) fetch(BASE + f + "?v=" + V, { priority: "low" }).catch(() => {});
 } catch (e) { /* nevadí */ }
 // video s alfou sa stiahne len raz (do pamäte) – značka <video> by si ho inak sťahovala znova po častiach
@@ -435,6 +435,87 @@ function pridajPodklad(p, kresba, kotvy) {
     if (p.vzadu) m.renderOrder = -1;
     kv.group.add(m); return m;
   });
+}
+
+// ---------------- rozmazaný pracovný list za modelom ----------------
+// cfg.rozmazanie = { sirka: 1.02, vyska: 1.02, sila: 1, belost: 0.2, okraj: 0.04 } – pevná „mliečna“ plocha na liste (neotáča sa s modelom),
+// cez ktorú vidno rozmazaný obraz z kamery. Rozmazáva sa len zmenšenina obrazu, preto to zvládne aj slabší telefón.
+function pridajRozmazanie(R, renderer, video, kotvy) {
+  const V0 = 128, S0 = 96, tex = new THREE.VideoTexture(video); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false;
+  const ciele = [0, 1].map(() => new THREE.WebGLRenderTarget(S0, V0, { depthBuffer: false }));
+  const vs = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
+  const zmensi = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map: { value: tex } }, vertexShader: vs,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; void main(){ vec3 c = vec3(0.0);
+      for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) c += texture2D(map, vUv + (vec2(float(i), float(j)) - 1.5) / 4.0 / vec2(${S0}.0, ${V0}.0)).rgb;
+      gl_FragColor = vec4(c / 16.0, 1.0); }` });
+  const rozmaz = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map: { value: null }, smer: { value: new THREE.Vector2() } }, vertexShader: vs,
+    fragmentShader: `uniform sampler2D map; uniform vec2 smer; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); float s = 0.0;
+      for (int i = -6; i <= 6; i++) { float x = float(i), w = exp(-x * x / 18.0); c += texture2D(map, vUv + smer * x).rgb * w; s += w; }
+      gl_FragColor = vec4(c / s, 1.0); }` });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), zmensi); quad.frustumCulled = false;
+  const sc = new THREE.Scene(), oc = new THREE.Camera(); sc.add(quad);
+  const sirka = R.sirka ?? 1.02, vyska = R.vyska ?? 1.02, sila = R.sila ?? 1;
+  // transparent: false – kreslí sa pred nepriehľadnými modelmi; farba je vynásobená alfou, takže sa zloží s obrazom kamery pod plátnom
+  const mat = new THREE.ShaderMaterial({ transparent: false, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { map: { value: ciele[0].texture }, vyrez: { value: new THREE.Vector4(0, 0, 1, 1) }, vel: { value: new THREE.Vector2(sirka, vyska) }, belost: { value: R.belost ?? 0.2 }, okraj: { value: R.okraj ?? 0.04 } },
+    vertexShader: "varying vec2 vUv; varying vec4 vP; void main(){ vUv = uv; vP = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = vP; }",
+    fragmentShader: `uniform sampler2D map; uniform vec4 vyrez; uniform vec2 vel; uniform float belost, okraj; varying vec2 vUv; varying vec4 vP;
+      void main(){
+        float r = 0.06; vec2 q = abs(vUv - 0.5) * vel - (vel * 0.5 - r);
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r, a = 1.0 - smoothstep(-okraj, 0.0, d);
+        vec2 s = vP.xy / vP.w * 0.5 + 0.5;                              // miesto na obrazovke -> miesto v obraze kamery
+        gl_FragColor = vec4(mix(texture2D(map, vyrez.xy + s * vyrez.zw).rgb, vec3(1.0), belost), 1.0) * a;
+      }` });
+  const plochy = kotvy.map((kv) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sirka, vyska), mat); m.renderOrder = -2; m.frustumCulled = false; kv.group.add(m); return m; });
+  let cas = 1;
+  function polohaVidea() {                                              // ktorú časť obrazu kamery vidno na obrazovke
+    const v = video.getBoundingClientRect(), p = renderer.domElement.getBoundingClientRect(); if (!v.width || !v.height) return;
+    mat.uniforms.vyrez.value.set((p.left - v.left) / v.width, (v.bottom - p.bottom) / v.height, p.width / v.width, p.height / v.height);
+  }
+  window.addEventListener("resize", () => { cas = 1; });
+  return { plochy, krok(dt) {
+    if ((cas += dt) > 0.5) { cas = 0; polohaVidea(); }
+    const povodny = renderer.getRenderTarget(), kresli = (m, c) => { quad.material = m; renderer.setRenderTarget(c); renderer.render(sc, oc); };
+    kresli(zmensi, ciele[0]);
+    for (let i = 0; i < 2; i++) {
+      rozmaz.uniforms.map.value = ciele[0].texture; rozmaz.uniforms.smer.value.set(sila / S0, 0); kresli(rozmaz, ciele[1]);
+      rozmaz.uniforms.map.value = ciele[1].texture; rozmaz.uniforms.smer.value.set(0, sila / V0); kresli(rozmaz, ciele[0]);
+    }
+    renderer.setRenderTarget(povodny);
+  } };
+}
+
+// ---------------- podstava pod modelom ----------------
+// cfg.podstava = { obrazok: "piesok.jpg", okraj: 0.25, hlbka: 0.55, hrubka: 0.3, bok: "#b98a55", diel: 2.75 } (v jednotkách modelu) – doska so zaoblenými
+// rohmi pod každým krokom; je súčasťou kroku, preto sa otáča, nakláňa aj zväčšuje spolu s ním. Vráti stred a šírku dosky.
+let podstavaMat = null;
+function pridajPodstavu(uzol, objekt, stredZ, klipy) {
+  const P = cfg.podstava, inv = uzol.matrixWorld.clone().invert(), m4 = new THREE.Matrix4(), bx = new THREE.Box3();
+  // pôdorys počas celej animácie (chlapec s lanom kráča): len časti pri zemi, tabuľky a trámy hore sa nerátajú
+  let x0 = 1e9, x1 = -1e9, rz = 0;
+  const meraj = () => objekt.traverse((o) => {
+    if (!o.isMesh) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    bx.copy(g.boundingBox).applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+    if (bx.min.y < 0.3) { x0 = Math.min(x0, bx.min.x); x1 = Math.max(x1, bx.max.x); rz = Math.max(rz, Math.abs(bx.min.z - stredZ), Math.abs(bx.max.z - stredZ)); }
+  });
+  meraj();
+  if (klipy.length) {
+    const mx = new THREE.AnimationMixer(uzol), d = Math.max(...klipy.map((k) => k.duration)); klipy.forEach((k) => mx.clipAction(k).play());
+    for (let i = 0; i < 16; i++) { mx.setTime(d * i / 16); objekt.updateMatrixWorld(true); meraj(); }
+    mx.stopAllAction(); objekt.updateMatrixWorld(true);                  // späť do pôvodnej polohy
+  }
+  const stredX = (x0 + x1) / 2, a = (x1 - x0) / 2 + (P.okraj ?? 0.25), b = rz + (P.hlbka ?? 0.55), r = Math.min(0.5, a, b), zr = 0.06, h = P.hrubka ?? 0.3;
+  const t = new THREE.Shape(), A = a - zr, B = b - zr;
+  t.moveTo(-A + r, -B); t.lineTo(A - r, -B); t.quadraticCurveTo(A, -B, A, -B + r); t.lineTo(A, B - r); t.quadraticCurveTo(A, B, A - r, B);
+  t.lineTo(-A + r, B); t.quadraticCurveTo(-A, B, -A, B - r); t.lineTo(-A, -B + r); t.quadraticCurveTo(-A, -B, -A + r, -B);
+  const g = new THREE.ExtrudeGeometry(t, { depth: h - 2 * zr, bevelSize: zr, bevelThickness: zr, bevelSegments: 3, curveSegments: 8 });
+  g.rotateX(-Math.PI / 2); g.translate(stredX, -h + zr - 0.005, stredZ);   // vrch dosky na úrovni zeme modelu
+  if (!podstavaMat) {
+    const tx = new THREE.TextureLoader().load(BASE + P.obrazok + "?v=" + V); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.MirroredRepeatWrapping; tx.repeat.setScalar(1 / (P.diel ?? 2.75)); tx.anisotropy = 4;
+    podstavaMat = [new THREE.MeshStandardMaterial({ map: tx, color: 0xd8d4cc, roughness: 1, metalness: 0, envMapIntensity: 0.6 }), new THREE.MeshStandardMaterial({ color: P.bok || "#b98a55", roughness: 1, metalness: 0, envMapIntensity: 0.6 })];
+  }
+  const m = new THREE.Mesh(g, podstavaMat); m.name = "Podstava"; uzol.add(m); m.updateMatrixWorld(true); objekt.attach(m);
+  return { x: stredX, sirka: 2 * a };
 }
 
 // ---------------- naklonenie potiahnutím prsta vo všetkých smeroch (jedným prstom; ťuknutie, tlačidlá ani dva prsty ho nespúšťajú) ----------------
@@ -850,7 +931,13 @@ async function start() {
           for (const k of cfg.kroky || []) {
             const o = model.getObjectByName(k.objekt); if (!o) continue;
             const bx = new THREE.Box3().setFromObject(o, true); (stojan.userData.sirky ||= {})[k.objekt] = bx.max.x - bx.min.x;
-            stojan.userData.stredy[k.objekt] = bx.getCenter(new THREE.Vector3()).sub(stojan.position).negate();
+            const str = bx.getCenter(new THREE.Vector3());
+            if (cfg.podstava) {                                     // s podstavou sa krok otáča okolo jej stredu
+              const uzl = uz || model, l = uzl.worldToLocal(str.clone()), d = pridajPodstavu(uzl, o, l.z, obsah.gltf.animations);
+              l.x = d.x; uzl.localToWorld(l); str.copy(l); const s = stojan.userData.sirky;
+              s[k.objekt] = Math.max(d.sirka * model.scale.x, 2 * (bx.max.x - str.x), 2 * (str.x - bx.min.x));
+            }
+            stojan.userData.stredy[k.objekt] = str.clone().sub(stojan.position).negate();
           }
         }
         // cfg.naklon.najviac = 0.95 – to isté pre model bez krokov: pri zobrazení nebude širší než 95 % obrazovky
@@ -888,6 +975,8 @@ async function start() {
     if (obsah.gltf) pripravVarianty(obsah.gltf.scene);
     const zoomNa100 = pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); }));
     const podklady = cfg.podklad ? pridajPodklad(cfg.podklad, cfg.kresba, kotvy) : [];
+    const rozmazanie = cfg.rozmazanie ? pridajRozmazanie(cfg.rozmazanie, renderer, mindar.video, kotvy) : null;
+    if (rozmazanie) podklady.push(...rozmazanie.plochy);
 
     nacitanie.koniec(); ukonciNacitavanie();
     setTimeout(() => { $("#start").style.display = "none"; }, 300);      // nech je na chvíľu vidno 100 %
@@ -1148,6 +1237,7 @@ async function start() {
           if (pz.vykrutUzol) drzNadZemou(pz);              // krídlo pri výkrute (aj pri zväčšení) nezajde pod papier
         }
       }
+      if (rozmazanie && rezim === "model" && viditelnych) rozmazanie.krok(dt);
       renderer.render(scene, camera);
     });
   } catch (err) {
