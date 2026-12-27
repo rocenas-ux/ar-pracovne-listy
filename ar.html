@@ -91,7 +91,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "32";
+const SABLONA = "33";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -251,6 +251,13 @@ async function hrajNacitavanie() {
     if (!nacBezi) return;                                      // medzitým sa už všetko načítalo
     nacHlas = actx.createBufferSource(); nacHlas.buffer = b; nacHlas.connect(actx.destination); nacZac = actx.currentTime; nacHlas.start();
   } catch (e) { console.warn(e); }
+}
+// správa zaznie celá ešte pred otázkou na povolenie kamery (otázka by ju na telefóne prerušila); kto už kameru povolil, nečaká
+async function pockajNaHlas(hotovaSprava) {
+  try { if ((await navigator.permissions.query({ name: "camera" })).state === "granted") return; } catch (e) { /* prehliadač to nevie povedať – radšej počkáme */ }
+  const najviac = performance.now() + 8000;
+  await Promise.race([hotovaSprava, new Promise((ok) => setTimeout(ok, 2500))]);   // stiahnutie a príprava hlásky
+  while (nacHlas && actx.state === "running" && actx.currentTime < nacZac + nacHlas.buffer.duration && performance.now() < najviac) await new Promise((ok) => setTimeout(ok, 60));
 }
 function ukonciNacitavanie(hned) {
   nacBezi = false; if (!nacHlas) return;
@@ -705,7 +712,7 @@ async function nacitajObsah() {
 async function start() {
   $("#spusti").disabled = true;
   $("#nacitavam").style.display = "block"; nacitanie.start();
-  odomkniZvuk(); hrajNacitavanie();
+  odomkniZvuk(); const sprava = hrajNacitavanie();
   const video = cfg.video ? pripravVideo() : null;
   try {
     const zv = (k, f) => f ? nacitanie.zvuk(nacitajZvuk(k, f)) : Promise.resolve();
@@ -763,6 +770,7 @@ async function start() {
         };
       });
     }
+    await pockajNaHlas(sprava);
     await mindar.start();
 
     // prenos kresby (voliteľný): textúra sa dá na materiál s menom cfg.kresba.material

@@ -1,6 +1,6 @@
 {
  "nazov": "Kladka",
- "verzia": "7",
+ "verzia": "8",
  "uvod": "Vyfarbi obrázok. Potom naň namier telefón a pozri, ako kladka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -49,16 +49,6 @@
   "najdene": "Pozri, ako kladka pomáha v horách! Potom ťukni na Ďalšia kladka."
  },
  "kameraHD": false,
- "podklad": {
-  "obrazok": "piesok.jpg",
-  "stred": [
-   0,
-   0
-  ],
-  "sirka": 1.0,
-  "vyska": 1.0,
-  "vzadu": true
- },
  "zvuky": {
   "rozpravanie": "uvod.mp3",
   "pohyb": {
