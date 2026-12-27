@@ -1,6 +1,6 @@
 {
  "nazov": "Naklonená rovina",
- "verzia": "8",
+ "verzia": "9",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako dostať ťažký sud na korbu auta!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -9,16 +9,16 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 0.1,
+ "mierka": 0.165,
  "posun": [
   0,
-  -0.3
+  0
  ],
  "orientacia": "stoji",
  "osOtacania": "zvisla",
  "otacanie": 0,
  "vzlet": false,
- "vznasanie": 0,
+ "vznasanie": 0.15,
  "kmitanie": 0,
  "kroky": [
   {
@@ -39,7 +39,9 @@
   {
    "objekt": "Skrutka",
    "text": "4. Skrutka – naklonená rovina stočená okolo valčeka.",
-   "zvuk": "skrutka.mp3"
+   "zvuk": "skrutka.mp3",
+   "najviac": 0.95,
+   "podstavaCela": true
   }
  ],
  "krokTlacidlo": "📐 Ďalšia rovina →",
@@ -71,5 +73,41 @@
    "hlasitost": 0.45
   }
  },
- "krokStart": 0
+ "krokStart": 0,
+ "rozmazanie": {
+  "sirka": 1.56,
+  "vyska": 2.17,
+  "stred": [
+   0,
+   -0.236
+  ],
+  "zoom": 0.3,
+  "sila": 0.55,
+  "belost": 0.2
+ },
+ "podstava": {
+  "obrazok": "piesok.jpg"
+ },
+ "naklon": {
+  "max": 100,
+  "citlivost": 0.009,
+  "smer": [
+   -1,
+   1
+  ],
+  "start": [
+   -0.96,
+   0
+  ],
+  "okoloOsi": true,
+  "stredKroku": {
+   "uzol": "Scena",
+   "stred": [
+    0,
+    0
+   ],
+   "najviac": 0.84
+  }
+ },
+ "zoomDole": true
 }

@@ -1,6 +1,6 @@
 {
  "nazov": "Kladka",
- "verzia": "9",
+ "verzia": "10",
  "uvod": "Vyfarbi obrázok. Potom naň namier telefón a pozri, ako kladka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -24,7 +24,8 @@
   {
    "objekt": "BezKladky",
    "text": "1. Bez kladky – debnu zdvihneš len trošku a ide to veľmi ťažko.",
-   "zvuk": "bez.mp3"
+   "zvuk": "bez.mp3",
+   "najviac": 0.78
   },
   {
    "objekt": "PevnaKladka",
@@ -115,8 +116,13 @@
   "naObrazovku": 1.0
  },
  "rozmazanie": {
-  "sirka": 1.02,
-  "vyska": 1.02,
+  "sirka": 1.48,
+  "vyska": 2.06,
+  "stred": [
+   0,
+   -0.197
+  ],
+  "zoom": 0.3,
   "sila": 0.55,
   "belost": 0.2
  },
