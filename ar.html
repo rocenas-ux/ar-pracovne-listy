@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "25";
+const SABLONA = "26";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -625,6 +625,22 @@ function videoPlocha(video) {
   return plocha;
 }
 
+// cfg.video.naObrazovku = 1 – video zaberie takmer celú obrazovku bez ohľadu na to, ako ďaleko je telefón od listu (1 = celá šírka
+// alebo výška, čo sa skôr naplní); stred videa sa pritiahne od markera k stredu obrazovky. Tlačidlá +/− fungujú ďalej.
+const _vs = new THREE.Vector3(), _vm = new THREE.Vector3();
+function videoNaObrazovku(pz, camera, dt) {
+  const C = cfg.video, sk = pz.videoSkup, g = pz.kotva.group, P = camera.projectionMatrix.elements;
+  g.getWorldScale(_vs); _vm.set(...(C.stred || [0, 0]), 0); g.localToWorld(_vm);
+  const hlbka = Math.abs(_vm.z - kamZ(camera)); if (!hlbka || !_vs.x) return;
+  const w = (C.sirka ?? 1) * _vs.x, h = w * (C.pomer ?? 0.5625);
+  const ciel = C.naObrazovku * Math.min(2 * hlbka / P[0] / w, 2 * hlbka / P[5] / h);
+  const u = sk.userData, k = u.mierka ? Math.min(1, dt * 6) : 1;             // plynulo, bez poskakovania
+  u.mierka = (u.mierka || ciel) + (ciel - (u.mierka || ciel)) * k; sk.scale.setScalar(u.mierka);
+  const T = C.kStredu ?? 0.85; _vm.x *= 1 - T; _vm.y *= 1 - T;                // kamera MindAR stojí v počiatku a pozerá na −Z
+  sk.position.copy(g.worldToLocal(_vm));
+}
+const kamZ = (c) => c.matrixWorld.elements[14];
+
 // ---------------- obsah: 3D model alebo 2D animácia ----------------
 const pct = (e) => { if (e.total) $("#pct").textContent = Math.round((e.loaded / e.total) * 100) + " %"; };
 async function nacitajObsah() {
@@ -1030,6 +1046,7 @@ async function start() {
         if (pz.videoSkup && pz.videoSkup.visible && pz.kotva.group.visible) {   // video sa natočí k telefónu
           camera.getWorldPosition(kam);
           pz.kotva.group.getWorldQuaternion(qa);
+          if (cfg.video.naObrazovku) videoNaObrazovku(pz, camera, dt);
           pz.videoSkup.up.copy(hore).applyQuaternion(qa);
           pz.videoSkup.lookAt(kam);
           if (pz.videoSkup.userData.paralaxa) {
