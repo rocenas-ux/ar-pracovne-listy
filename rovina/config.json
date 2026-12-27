@@ -1,6 +1,6 @@
 {
  "nazov": "Naklonená rovina",
- "verzia": "9",
+ "verzia": "10",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako dostať ťažký sud na korbu auta!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -47,7 +47,7 @@
  "krokTlacidlo": "📐 Ďalšia rovina →",
  "texty": {
   "hlaska": "Namier kameru na obrázok s naklonenými rovinami",
-  "najdene": "Ťukni na Ďalšia rovina a porovnaj!"
+  "najdene": "Pozri, ako stavali pyramídy! Potom ťukni na Ďalšia rovina."
  },
  "kameraHD": false,
  "zvuky": {
@@ -109,5 +109,25 @@
    "najviac": 0.84
   }
  },
- "zoomDole": true
+ "zoomDole": true,
+ "video": {
+  "subor": "video.mp4",
+  "zvuk": "stavba.mp3",
+  "hlasitost": 0.9,
+  "hlasitostPocasReci": 0.35,
+  "alfa": [
+   0.66667,
+   0.33333
+  ],
+  "sirka": 0.56,
+  "pomer": 1.7778,
+  "zdvih": 0,
+  "stred": [
+   0,
+   0
+  ],
+  "rozpravanie": true,
+  "spat": "🎬 Späť na video",
+  "naObrazovku": 1.0
+ }
 }
