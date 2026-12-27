@@ -91,7 +91,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "30";
+const SABLONA = "31";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -649,7 +649,7 @@ function krokNaObrazovku(pz, objekt, camera, dt) {
   if (u.cas < 0.7 || !u.ciel) {
     g.getWorldScale(_vs); _vm.set(0, 0, cfg.vznasanie ?? 0); pz.stojan.localToWorld(_vm);
     const siroka = 2 * Math.abs(_vm.z - kamZ(camera)) / camera.projectionMatrix.elements[0];
-    if (_vs.x && siroka) u.ciel = Math.min(1, cfg.naklon.stredKroku.najviac * siroka / (u.sirky[objekt] * _vs.x));
+    if (_vs.x && siroka) u.ciel = Math.min(1, (cfg.naklon.najviac ?? cfg.naklon.stredKroku.najviac) * siroka / (u.sirky[objekt] * _vs.x));
   }
   if (!u.ciel) return;
   u.mk = u.novy ? u.ciel : u.mk + (u.ciel - u.mk) * Math.min(1, dt * 8); u.novy = false; pz.stojan.scale.setScalar(u.mk);
@@ -826,6 +826,8 @@ async function start() {
             stojan.userData.stredy[k.objekt] = bx.getCenter(new THREE.Vector3()).sub(stojan.position).negate();
           }
         }
+        // cfg.naklon.najviac = 0.95 – to isté pre model bez krokov: pri zobrazení nebude širší než 95 % obrazovky
+        if (cfg.naklon && cfg.naklon.najviac) { stojan.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(model, true); stojan.userData.sirky = { "": Math.max(bx.max.x - bx.min.x, bx.max.y - bx.min.y) }; }
         rotory = pripravRotory(model);
         // cfg.lesk = { materialy: ["Lak", "Trup"], drsnost: 0.4, kov: 0.15, odlesky: 1.4 } – saténový lesk laku (podľa začiatku mena materiálu)
         // cfg.lesk.obloha: true – lak odráža modrú oblohu s oblakmi namiesto sivej miestnosti
@@ -938,6 +940,8 @@ async function start() {
         if (r === "model" && viditelnych && !dohovorene && !hovori && !bezReci) hrajRozpravanie();
         $("#ovladanie").hidden = (r === "video" && !komentarPriVideu) || !rozpravaneUz;
       }
+      if (cfg.naklon && cfg.naklon.najviac) polozky.forEach((pz) => { const u = pz.stojan.userData; u.cas = 0; u.ciel = 0; u.novy = true; });
+      if (video && cfg.video.zoomNa100) zoomNa100();             // cfg.video.zoomNa100: true – pri prepnutí video/3D sa zväčšenie vráti na 100 %
       if (dvaKomentare) {
         if (viditelnych) hrajRozpravanie(komentarRezimu());
         else { zastavRozpravanie(); rozpravaneUz = false; posledny = komentarRezimu(); if (pozadieGain) pozadieGain.gain.setTargetAtTime(hlPozadia(), actx.currentTime, 0.4); }   // komentár počká, kým sa list znova nájde
@@ -1082,6 +1086,7 @@ async function start() {
           }
         }
         if (rezim === "model" && kroky.length && pz.kotva.group.visible && cfg.naklon && cfg.naklon.stredKroku && cfg.naklon.stredKroku.najviac) krokNaObrazovku(pz, kroky[krok].objekt, camera, dt);
+        if (rezim === "model" && pz.kotva.group.visible && cfg.naklon && cfg.naklon.najviac) krokNaObrazovku(pz, "", camera, dt);
         if (pz.rotory.length) tocRotory(pz.rotory, dt);
         if (drzim && pz.model) pz.model.rotation.y += dt * (cfg.otocTlacidlo.rychlost ?? 1.5);
         if (pz.oblaky) pz.oblaky(dt);
