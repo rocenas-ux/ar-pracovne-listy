@@ -33,6 +33,11 @@
   #znovaKresba, #kresbaPrep, #videoPrep { position:fixed; left:50%; transform:translateX(-50%); bottom:84px; z-index:25; font-size:16px; padding:10px 20px; }
   #videoPrep { white-space:nowrap; }
   #krok { position:fixed; left:14px; top:14px; z-index:25; font-size:16px; padding:10px 18px; }
+  #videoPrep.hore { left:14px; top:68px; bottom:auto; transform:none; }   /* listy s krokmi: pod tlačidlom na ďalší krok */
+  @media (max-width:440px) {               /* úzke telefóny: tlačidlo na ďalší krok neprekrýva Pauzu */
+    body.maKroky #krok, body.maKroky #ovladanie button { font-size:13px; padding:11px 10px; }
+    body.maKroky #krok { left:10px; } body.maKroky #ovladanie { right:10px; gap:6px; }
+  }
   .mindar-ui-overlay { display:none !important; }
   small { opacity:.6; font-size:12px; }
   [hidden] { display:none !important; }
@@ -85,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "24";
+const SABLONA = "25";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -237,7 +242,7 @@ function zastavRozpravanie() {
   if (r) { try { r.stop(); } catch (e) {} }
 }
 // zvuk videa (cfg.video.zvuk) hrá cez Web Audio zladený s obrazom – dva zvuky z HTML značiek naraz na iPhone nehrajú
-let priPauze = null;                                           // pauza zastaví aj video (nastaví sa v start)
+let odZaciatku = null, priPauze = null;                                           // pauza zastaví aj video (nastaví sa v start)
 let vz = null, vzGain = null, vzT0 = 0, vzKontrola = 0;
 function zvukVidea(video, ma) {
   if (!actx || !buf.video) return;
@@ -261,7 +266,7 @@ $("#pauza").addEventListener("click", () => {
   else { actx.resume(); $("#pauza").textContent = "⏸ Pauza"; }
   if (priPauze) priPauze();
 });
-$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(posledny); if (priPauze) priPauze(); });
+$("#odzaciatku").addEventListener("click", () => { odomkniZvuk(); hrajRozpravanie(posledny); if (odZaciatku) odZaciatku(); if (priPauze) priPauze(); });
 document.addEventListener("pointerdown", () => { if (actx && actx.state !== "running" && !pauza) actx.resume(); }, true);
 
 // ---------------- prenos kresby z papiera ----------------
@@ -394,13 +399,14 @@ function pridajPodklad(p, kresba, kotvy) {
   const stred = p.stred ?? k.stred ?? [0, 0];
   const tex = new THREE.TextureLoader().load(BASE + p.obrazok + "?v=" + V);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, depthWrite: !p.vzadu });   // vzadu: naklonený model sa do podkladu nezareže
   const geo = new THREE.PlaneGeometry(sirka, vyska);
-  for (const kv of kotvy) {
+  return kotvy.map((kv) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(stred[0], stred[1], 0.001);
-    kv.group.add(m);
-  }
+    if (p.vzadu) m.renderOrder = -1;
+    kv.group.add(m); return m;
+  });
 }
 
 // ---------------- naklonenie potiahnutím prsta vo všetkých smeroch (jedným prstom; ťuknutie, tlačidlá ani dva prsty ho nespúšťajú) ----------------
@@ -760,6 +766,18 @@ async function start() {
         // "stoji": os Y modelu (hore v Blenderi = Z) kolmo z papiera; "lezi": model leží na papieri
         if ((cfg.orientacia || "stoji") === "stoji") otocka.rotation.x = Math.PI / 2;
         telo.add(otocka);
+        // cfg.naklon.stredKroku = { uzol: "Scena", stred: [0, 0] } – každý krok sa otáča okolo vlastného stredu (umiestneného na „stred“ markera);
+        // uzol: jeho sklon z Blendera sa zruší, aby sa objekt točil okolo svojej zvislej osi (sklon nahradí cfg.naklon.start)
+        const SK = cfg.naklon && cfg.naklon.stredKroku;
+        if (SK) {
+          const uz = SK.uzol && model.getObjectByName(SK.uzol); if (uz) uz.quaternion.identity();
+          stojan.position.set(...(SK.stred || [0, 0]), 0); stojan.updateMatrixWorld(true);
+          stojan.userData.stredy = {}; stojan.userData.otocka = otocka;
+          for (const k of cfg.kroky || []) {
+            const o = model.getObjectByName(k.objekt); if (!o) continue;
+            stojan.userData.stredy[k.objekt] = new THREE.Box3().setFromObject(o, true).getCenter(new THREE.Vector3()).sub(stojan.position).negate();
+          }
+        }
         rotory = pripravRotory(model);
         // cfg.lesk = { materialy: ["Lak", "Trup"], drsnost: 0.4, kov: 0.15, odlesky: 1.4 } – saténový lesk laku (podľa začiatku mena materiálu)
         // cfg.lesk.obloha: true – lak odráža modrú oblohu s oblakmi namiesto sivej miestnosti
@@ -784,7 +802,7 @@ async function start() {
       kotvy[i].group.add(stojan);
       let videoSkup = null;
       if (video) {                                            // video nad papierom, natáča sa k telefónu
-        videoSkup = new THREE.Group(); videoSkup.position.copy(stojan.position);
+        videoSkup = new THREE.Group(); if (cfg.video.stred) videoSkup.position.set(...cfg.video.stred, 0); else videoSkup.position.copy(stojan.position);
         const vt = new THREE.Group(); const vp = videoPlocha(video); vt.add(vp); videoSkup.userData.paralaxa = vp.userData.paralaxa; videoSkup.userData.vynuluj = vp.userData.vynuluj; videoSkup.add(vt); videoSkup.userData.telo = vt;
         kotvy[i].group.add(videoSkup);
       }
@@ -792,27 +810,38 @@ async function start() {
     });
     if (obsah.gltf) pripravVarianty(obsah.gltf.scene);
     pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); }));
-    if (cfg.podklad) pridajPodklad(cfg.podklad, cfg.kresba, kotvy);
+    const podklady = cfg.podklad ? pridajPodklad(cfg.podklad, cfg.kresba, kotvy) : [];
 
     $("#start").style.display = "none";
     const hint = $("#hint"); hint.hidden = false; hint.textContent = T.hlaska;
+    const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045, cfg.naklon.start || [0, 0], cfg.naklon.smer || [1, 1]) : null;
+    window.__naklon = naklon;
     // kroky (napr. životný cyklus): v modeli je viac objektov, zobrazuje sa vždy jeden; tlačidlom ďalší
     const kroky = (cfg.kroky || []).filter((k) => obsah.gltf && obsah.gltf.scene.getObjectByName(k.objekt));
     let krok = Math.min(cfg.krokStart ?? kroky.length - 1, kroky.length - 1);
     const krokTest = parseInt(new URLSearchParams(location.search).get("krok"));   // len na testovanie
     if (!isNaN(krokTest)) krok = krokTest;
+    let rezim = video ? "video" : "model";                      // čo práve vidno: úvodné video alebo 3D model
     function hrajKrok() {   // komentár k aktuálnemu kroku (ak je), inak úvodné rozprávanie
       if (kroky.length && buf["krok" + (cfg.kroky || []).indexOf(kroky[krok])]) hrajRozpravanie("krok" + (cfg.kroky || []).indexOf(kroky[krok]));
       else hrajRozpravanie();
     }
     function ukazKrok() {
-      kroky.forEach((k, i) => polozky.forEach((pz) => { const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok; }));
-      if (kroky.length && viditelnych && hotovo) hint.textContent = kroky[krok].text;
+      kroky.forEach((k, i) => polozky.forEach((pz) => {
+        const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok;
+        const st = pz.stojan.userData.stredy; if (st && i === krok && st[k.objekt]) pz.stojan.userData.otocka.position.copy(st[k.objekt]);
+      }));
+      if (kroky.length && viditelnych && hotovo && rezim === "model") hint.textContent = kroky[krok].text;
     }
     if (kroky.length) {
-      $("#krok").hidden = false;
+      $("#krok").hidden = false; document.body.classList.add("maKroky");
       $("#krok").textContent = cfg.krokTlacidlo || "Ďalší krok →";
-      $("#krok").addEventListener("click", () => { odomkniZvuk(); krok = (krok + 1) % kroky.length; ukazKrok(); if (viditelnych) hrajKrok(); });
+      $("#krok").addEventListener("click", () => {
+        odomkniZvuk();
+        if (rezim === "video") nastavRezim("model", true);      // z úvodného videa na prvý krok
+        else krok = (krok + 1) % kroky.length;
+        ukazKrok(); if (viditelnych) hrajKrok(); else if (video) { zastavRozpravanie(); rozpravaneUz = false; }
+      });
     }
     let viditelnych = 0, odNajdenia = 0, hotovo = !snimanie || !!naTl, aktivna = null, kresbaStav = "vyp";
     function prepniKresbu(zap) {
@@ -837,18 +866,23 @@ async function start() {
         }
       });
     }
-    let rezim = video ? "video" : "model";
     const usporne = !!(video && cfg.video.alfa);               // video beží (a hrá), len keď ho naozaj vidno – šetrí batériu a výkon
     const komentarPriVideu = usporne && !!cfg.video.rozpravanie; // cfg.video.rozpravanie: true – komentár začne už pri videu a pokračuje aj pri modeli
     if (usporne) priPauze = () => { if (pauza || rezim !== "video" || !viditelnych) video.pause(); else video.play().catch(() => {}); };
-    function nastavRezim(r) {
+    function nastavRezim(r, bezReci) {                          // bezReci: komentár spustí volajúci (krok má vlastný)
       rezim = r;
+      if (video && kroky.length) {
+        if (r === "model") { krok = Math.max(0, cfg.krokStart ?? 0); if (naklon) { naklon.ciel = naklon.hodnota = naklon.zac[0]; naklon.cielY = naklon.hodnotaY = naklon.zac[1]; } }
+        else { video.currentTime = 0; if (viditelnych) hrajRozpravanie(); else { zastavRozpravanie(); rozpravaneUz = false; } }   // návrat: video aj s úvodným komentárom
+        $("#videoPrep").hidden = r === "video";
+        podklady.forEach((m) => { m.visible = r === "model"; });
+      }
       if (usporne) {
         pozadieVideo = r === "video" ? cfg.video.pozadieHlasitost ?? null : null;
         if (pauza) { pauza = false; if (actx) actx.resume(); $("#pauza").textContent = "⏸ Pauza"; }
         if (r === "video") { if (!komentarPriVideu) zastavRozpravanie(); if (viditelnych) video.play().catch(() => {}); } else video.pause();
         if (pozadieGain) pozadieGain.gain.setTargetAtTime(hovori ? Z.pozadiePocasReci ?? 0.12 : hlPozadia(), actx.currentTime, 0.3);
-        if (r === "model" && viditelnych && !dohovorene && !hovori) hrajRozpravanie();
+        if (r === "model" && viditelnych && !dohovorene && !hovori && !bezReci) hrajRozpravanie();
         $("#ovladanie").hidden = (r === "video" && !komentarPriVideu) || !rozpravaneUz;
       }
       polozky.forEach((pz) => { pz.telo.visible = r === "model"; if (pz.videoSkup) pz.videoSkup.visible = r === "video"; });
@@ -858,10 +892,11 @@ async function start() {
       odNajdenia = 0;
     }
     if (video) {
-      const tl = $("#videoPrep"); tl.hidden = false;
+      const tl = $("#videoPrep"); tl.hidden = false; if (kroky.length) tl.classList.add("hore");
       tl.addEventListener("click", () => { odomkniZvuk(); if (!usporne) video.play().catch(() => {}); nastavRezim(rezim === "video" ? "model" : "video"); });
       nastavRezim("video");
     }
+    if (video && kroky.length) odZaciatku = () => { if (rezim === "video") video.currentTime = 0; };
     window.__rezim = () => rezim;
     if (snimanie && !naTl) $("#znovaKresba").addEventListener("click", () => { snimanie.znova(); hotovo = false; $("#znovaKresba").hidden = true; });
     ukazKrok();
@@ -869,11 +904,11 @@ async function start() {
       pz.kotva.onTargetFound = () => {
         viditelnych++; odNajdenia = 0; aktivna = pz;
         hint.classList.add("najdene");
-        hint.textContent = hotovo ? (snimanie && (!naTl || kresbaStav === "zap") ? T.kresbaHotovo : (rezim === "model" && cfg.video ? (cfg.video.hlaskaModel || T.najdene) : T.najdene)) : T.kresbaCakaj;
+        hint.textContent = hotovo ? (snimanie && (!naTl || kresbaStav === "zap") ? T.kresbaHotovo : (rezim === "model" && cfg.video ? (kroky.length ? kroky[krok].text : cfg.video.hlaskaModel || T.najdene) : T.najdene)) : T.kresbaCakaj;
         if (video && (!usporne || (rezim === "video" && !pauza))) video.play().catch(() => {});
         if (pz.videoSkup && pz.videoSkup.userData.vynuluj) pz.videoSkup.userData.vynuluj();
         hrajPozadie();
-        if (!rozpravaneUz && (!usporne || komentarPriVideu || rezim !== "video")) { if (buf.rozpravanie) hrajRozpravanie(); else hrajKrok(); }
+        if (!rozpravaneUz && (!usporne || komentarPriVideu || rezim !== "video")) { if (buf.rozpravanie && !(video && kroky.length && rezim === "model")) hrajRozpravanie(); else hrajKrok(); }
       };
       pz.kotva.onTargetLost = () => {
         viditelnych = Math.max(0, viditelnych - 1);
@@ -918,8 +953,6 @@ async function start() {
     // spomalí, cez hranu prejde rýchlejšie); potiahnutím ho preberie prst a po pustení sa plynulo rozbehne znova
     const AU = cfg.naklon && cfg.naklon.auto; let auUhol = 0, auV = 1, auCas = 9, auT = 0;
     // cfg.naklon = { max: 1.3, citlivost: 0.0045 } – potiahnutím prsta v ľubovoľnom smere sa objekt nakloní (minca, motýľ…)
-    const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045, cfg.naklon.start || [0, 0], cfg.naklon.smer || [1, 1]) : null;
-    window.__naklon = naklon;
     // cfg.otocTlacidlo = { text, rychlost } – kým dieťa drží tlačidlo, objekt sa vráti do začiatočného pohľadu a točí sa okolo svojej zvislej osi
     let drzim = false;
     if (cfg.otocTlacidlo) {
@@ -947,7 +980,7 @@ async function start() {
         // { zvuk, kroky: [indexy krokov], useky: [[od, do] v snímkach slučky], snimky, fps, hlasitost }
         const P = Z.pohyb, pz0 = aktivna || polozky[0];
         let ma = false, hl = P.hlasitost ?? 0.5, ry = 0;
-        if (viditelnych && pz0 && pz0.mixer) {
+        if (viditelnych && rezim === "model" && pz0 && pz0.mixer) {
           const ki = kroky.length ? (cfg.kroky || []).indexOf(kroky[krok]) : -1;
           if (!P.kroky || P.kroky.includes(ki)) {
             const f = (pz0.mixer.time * (P.fps || 24)) % (P.snimky || 96);

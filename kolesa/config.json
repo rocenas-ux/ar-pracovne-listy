@@ -1,6 +1,6 @@
 {
  "nazov": "Ozubené kolesá",
- "verzia": "7",
+ "verzia": "8",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako sa ozubené kolesá navzájom roztáčajú!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -9,16 +9,16 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 0.11,
+ "mierka": 0.095,
  "posun": [
-  -0.15,
-  -0.3
+  0,
+  0
  ],
  "orientacia": "stoji",
  "osOtacania": "zvisla",
  "otacanie": 0,
  "vzlet": false,
- "vznasanie": 0,
+ "vznasanie": 0.15,
  "kmitanie": 0,
  "podklad": {
   "obrazok": "podklad.jpg",
@@ -27,7 +27,8 @@
    0
   ],
   "sirka": 1.0,
-  "vyska": 1.0
+  "vyska": 1.0,
+  "vzadu": true
  },
  "kroky": [
   {
@@ -54,7 +55,7 @@
  "krokTlacidlo": "⚙️ Ďalšie kolesá →",
  "texty": {
   "hlaska": "Namier kameru na obrázok s ozubenými kolesami",
-  "najdene": "Ťukni na Ďalšie kolesá a porovnaj!"
+  "najdene": "Ozubené kolesá poháňajú aj mlyn! Potom ťukni na Ďalšie kolesá."
  },
  "kameraHD": false,
  "zvuky": {
@@ -64,5 +65,44 @@
    "hlasitost": 0.4
   }
  },
- "krokStart": 0
+ "krokStart": 0,
+ "naklon": {
+  "max": 100,
+  "citlivost": 0.009,
+  "smer": [
+   -1,
+   1
+  ],
+  "start": [
+   -0.96,
+   0
+  ],
+  "okoloOsi": true,
+  "stredKroku": {
+   "uzol": "Scena",
+   "stred": [
+    0,
+    0
+   ]
+  }
+ },
+ "video": {
+  "subor": "video.mp4",
+  "zvuk": "mlyn.mp3",
+  "hlasitost": 0.9,
+  "hlasitostPocasReci": 0.35,
+  "alfa": [
+   0.66667,
+   0.33333
+  ],
+  "sirka": 0.56,
+  "pomer": 1.7778,
+  "zdvih": 0,
+  "stred": [
+   0,
+   0
+  ],
+  "rozpravanie": true,
+  "spat": "🎬 Späť na mlyn"
+ }
 }
