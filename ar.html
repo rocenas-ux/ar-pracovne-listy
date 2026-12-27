@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "26";
+const SABLONA = "27";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -107,6 +107,7 @@ function pripojZoom(nastav) {
   document.addEventListener("touchmove", (e) => { if (e.touches.length === 2 && d0) { e.preventDefault(); aplikuj(z0 * vzd(e.touches) / d0); } }, { passive: false });
   document.addEventListener("touchend", (e) => { if (e.touches.length < 2) d0 = 0; });
   for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  return () => aplikuj(1);                                     // návrat na 100 %
 }
                                    // verzia tejto šablóny (zvýš pri zmene ar.html aj v ar-verzia.json)
 const id = (new URLSearchParams(location.search).get("id") || "").replace(/[^a-z0-9_-]/gi, "");
@@ -639,6 +640,19 @@ function videoNaObrazovku(pz, camera, dt) {
   const T = C.kStredu ?? 0.85; _vm.x *= 1 - T; _vm.y *= 1 - T;                // kamera MindAR stojí v počiatku a pozerá na −Z
   sk.position.copy(g.worldToLocal(_vm));
 }
+// cfg.naklon.stredKroku.najviac = 0.95 – krok sa pri zobrazení zmenší, ak by bol širší než 95 % obrazovky (široká reťaz); potom už veľkosť
+// ostáva, takže priblížením telefónu sa dá pozrieť detail
+function krokNaObrazovku(pz, objekt, camera, dt) {
+  const u = pz.stojan.userData, g = pz.kotva.group; if (!u.sirky || !u.sirky[objekt]) return;
+  u.cas = (u.cas ?? 0) + dt;
+  if (u.cas < 0.7 || !u.ciel) {
+    g.getWorldScale(_vs); _vm.set(0, 0, cfg.vznasanie ?? 0); pz.stojan.localToWorld(_vm);
+    const siroka = 2 * Math.abs(_vm.z - kamZ(camera)) / camera.projectionMatrix.elements[0];
+    if (_vs.x && siroka) u.ciel = Math.min(1, cfg.naklon.stredKroku.najviac * siroka / (u.sirky[objekt] * _vs.x));
+  }
+  if (!u.ciel) return;
+  u.mk = u.novy ? u.ciel : u.mk + (u.ciel - u.mk) * Math.min(1, dt * 8); u.novy = false; pz.stojan.scale.setScalar(u.mk);
+}
 const kamZ = (c) => c.matrixWorld.elements[14];
 
 // ---------------- obsah: 3D model alebo 2D animácia ----------------
@@ -791,7 +805,8 @@ async function start() {
           stojan.userData.stredy = {}; stojan.userData.otocka = otocka;
           for (const k of cfg.kroky || []) {
             const o = model.getObjectByName(k.objekt); if (!o) continue;
-            stojan.userData.stredy[k.objekt] = new THREE.Box3().setFromObject(o, true).getCenter(new THREE.Vector3()).sub(stojan.position).negate();
+            const bx = new THREE.Box3().setFromObject(o, true); (stojan.userData.sirky ||= {})[k.objekt] = bx.max.x - bx.min.x;
+            stojan.userData.stredy[k.objekt] = bx.getCenter(new THREE.Vector3()).sub(stojan.position).negate();
           }
         }
         rotory = pripravRotory(model);
@@ -825,7 +840,7 @@ async function start() {
       return { stojan, telo, mixer, plocha, rotory, oblaky, vykrutUzol, vykrutQ0, kotva: kotvy[i], videoSkup, model: modelRef, y0: modelRef ? modelRef.rotation.y : 0 };
     });
     if (obsah.gltf) pripravVarianty(obsah.gltf.scene);
-    pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); }));
+    const zoomNa100 = pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); }));
     const podklady = cfg.podklad ? pridajPodklad(cfg.podklad, cfg.kresba, kotvy) : [];
 
     $("#start").style.display = "none";
@@ -845,7 +860,7 @@ async function start() {
     function ukazKrok() {
       kroky.forEach((k, i) => polozky.forEach((pz) => {
         const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok;
-        const st = pz.stojan.userData.stredy; if (st && i === krok && st[k.objekt]) pz.stojan.userData.otocka.position.copy(st[k.objekt]);
+        const st = pz.stojan.userData.stredy; if (st && i === krok && st[k.objekt]) { const u = pz.stojan.userData; u.otocka.position.copy(st[k.objekt]); u.cas = 0; u.ciel = 0; u.novy = true; }
       }));
       if (kroky.length && viditelnych && hotovo && rezim === "model") hint.textContent = kroky[krok].text;
     }
@@ -888,6 +903,7 @@ async function start() {
     function nastavRezim(r, bezReci) {                          // bezReci: komentár spustí volajúci (krok má vlastný)
       rezim = r;
       if (video && kroky.length) {
+        zoomNa100();                                            // video aj 3D začínajú vždy na 100 %
         if (r === "model") { krok = Math.max(0, cfg.krokStart ?? 0); if (naklon) { naklon.ciel = naklon.hodnota = naklon.zac[0]; naklon.cielY = naklon.hodnotaY = naklon.zac[1]; } }
         else { video.currentTime = 0; if (viditelnych) hrajRozpravanie(); else { zastavRozpravanie(); rozpravaneUz = false; } }   // návrat: video aj s úvodným komentárom
         $("#videoPrep").hidden = r === "video";
@@ -918,7 +934,7 @@ async function start() {
     ukazKrok();
     polozky.forEach((pz) => {
       pz.kotva.onTargetFound = () => {
-        viditelnych++; odNajdenia = 0; aktivna = pz;
+        viditelnych++; odNajdenia = 0; aktivna = pz; pz.stojan.userData.cas = 0;
         hint.classList.add("najdene");
         hint.textContent = hotovo ? (snimanie && (!naTl || kresbaStav === "zap") ? T.kresbaHotovo : (rezim === "model" && cfg.video ? (kroky.length ? kroky[krok].text : cfg.video.hlaskaModel || T.najdene) : T.najdene)) : T.kresbaCakaj;
         if (video && (!usporne || (rezim === "video" && !pauza))) video.play().catch(() => {});
@@ -1040,6 +1056,7 @@ async function start() {
             pz.vykrutUzol.quaternion.multiply(qVykrut.setFromAxisAngle(osVykrutu, vykrutSmer * 2 * Math.PI * e));
           }
         }
+        if (rezim === "model" && kroky.length && pz.kotva.group.visible && cfg.naklon && cfg.naklon.stredKroku && cfg.naklon.stredKroku.najviac) krokNaObrazovku(pz, kroky[krok].objekt, camera, dt);
         if (pz.rotory.length) tocRotory(pz.rotory, dt);
         if (drzim && pz.model) pz.model.rotation.y += dt * (cfg.otocTlacidlo.rychlost ?? 1.5);
         if (pz.oblaky) pz.oblaky(dt);
