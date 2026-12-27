@@ -91,7 +91,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "31";
+const SABLONA = "32";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -234,10 +234,29 @@ function hrajRozpravanie(kluc = "rozpravanie") {
   if (pozadieGain) pozadieGain.gain.setTargetAtTime(Z.pozadiePocasReci ?? 0.12, actx.currentTime, 0.2);     // kulisa sa stíši
   const tento = rozpravanie; hovori = true;
   rozpravanie.onended = () => { if (tento === rozpravanie) hovori = false; if (pozadieGain && tento === rozpravanie) pozadieGain.gain.setTargetAtTime(hlPozadia(), actx.currentTime, 0.4); if (tento === rozpravanie) dohovorene = true; };
-  rozpravanie.start();
+  rozpravanie.start(Math.max(actx.currentTime, nacKoniec));   // počká, kým dohovorí správa o načítavaní
   rozpravaneUz = true;
   $("#ovladanie").hidden = false;
   if (cfg.bezPauzy) $("#pauza").style.display = "none";      // cfg.bezPauzy: true – bez tlačidla Pauza
+}
+// hlasová správa počas načítavania (spoločná pre všetky listy): po načítaní dopovie začatú vetu a až potom začne komentár listu
+const nacHlasData = fetch("./nacitavam.mp3?v=1").then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
+const NAC_VETA = 2.55;                                         // koniec prvej vety v sekundách
+let nacHlas = null, nacZac = 0, nacKoniec = 0, nacBezi = false;
+async function hrajNacitavanie() {
+  nacBezi = true; nacKoniec = 0;
+  try {
+    const data = await nacHlasData; if (!data || !actx) return;
+    const b = await new Promise((ok, zle) => actx.decodeAudioData(data.slice(0), ok, zle));
+    if (!nacBezi) return;                                      // medzitým sa už všetko načítalo
+    nacHlas = actx.createBufferSource(); nacHlas.buffer = b; nacHlas.connect(actx.destination); nacZac = actx.currentTime; nacHlas.start();
+  } catch (e) { console.warn(e); }
+}
+function ukonciNacitavanie(hned) {
+  nacBezi = false; if (!nacHlas) return;
+  const ubehlo = actx.currentTime - nacZac, koniec = hned ? 0 : ubehlo < NAC_VETA ? NAC_VETA : nacHlas.buffer.duration;
+  try { nacHlas.stop(nacZac + koniec); } catch (e) {}
+  nacKoniec = hned ? 0 : nacZac + koniec; nacHlas = null;
 }
 function zastavRozpravanie() {
   const r = rozpravanie; rozpravanie = null; hovori = false;
@@ -686,7 +705,7 @@ async function nacitajObsah() {
 async function start() {
   $("#spusti").disabled = true;
   $("#nacitavam").style.display = "block"; nacitanie.start();
-  odomkniZvuk();
+  odomkniZvuk(); hrajNacitavanie();
   const video = cfg.video ? pripravVideo() : null;
   try {
     const zv = (k, f) => f ? nacitanie.zvuk(nacitajZvuk(k, f)) : Promise.resolve();
@@ -862,7 +881,7 @@ async function start() {
     const zoomNa100 = pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); }));
     const podklady = cfg.podklad ? pridajPodklad(cfg.podklad, cfg.kresba, kotvy) : [];
 
-    nacitanie.koniec();
+    nacitanie.koniec(); ukonciNacitavanie();
     setTimeout(() => { $("#start").style.display = "none"; }, 300);      // nech je na chvíľu vidno 100 %
     const hint = $("#hint"); hint.hidden = false; hint.textContent = T.hlaska;
     const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045, cfg.naklon.start || [0, 0], cfg.naklon.smer || [1, 1]) : null;
@@ -1126,12 +1145,12 @@ async function start() {
   } catch (err) {
     console.error(err);
     $("#spusti").disabled = false;
-    $("#nacitavam").style.display = "none"; nacitanie.stop();
+    $("#nacitavam").style.display = "none"; nacitanie.stop(); ukonciNacitavanie(true);
     $("#chyba").textContent = "Kameru sa nepodarilo spustiť. Povoľ prístup ku kamere v prehliadači.";
   }
 }
 $("#spusti").addEventListener("click", start);
-window.__stav = () => ({ zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie, pozadie: !!pozadie, komentar: posledny, pohyb: pohybGain ? +pohybGain.gain.value.toFixed(2) : null, naklon: window.__naklon ? +window.__naklon.hodnota.toFixed(2) : null });
+window.__stav = () => ({ nacitavanie: nacHlas ? "hrá" : nacKoniec ? "dohovorí za " + Math.max(0, nacKoniec - actx.currentTime).toFixed(1) + " s" : null, zvuk: actx && actx.state, buf: Object.keys(buf), rozpravanie: !!rozpravanie, pozadie: !!pozadie, komentar: posledny, pohyb: pohybGain ? +pohybGain.gain.value.toFixed(2) : null, naklon: window.__naklon ? +window.__naklon.hodnota.toFixed(2) : null });
 </script>
 </body>
 </html>

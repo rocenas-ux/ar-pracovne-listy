@@ -1,6 +1,6 @@
 {
  "nazov": "Kladka",
- "verzia": "6",
+ "verzia": "7",
  "uvod": "Vyfarbi obrázok. Potom naň namier telefón a pozri, ako kladka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -9,16 +9,16 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 0.11,
+ "mierka": 0.165,
  "posun": [
-  -0.118,
-  -0.3
+  0,
+  0
  ],
  "orientacia": "stoji",
  "osOtacania": "zvisla",
  "otacanie": 0,
  "vzlet": false,
- "vznasanie": 0,
+ "vznasanie": 0.15,
  "kmitanie": 0,
  "kroky": [
   {
@@ -46,7 +46,7 @@
  "krokTlacidlo": "⚙️ Ďalšia kladka →",
  "texty": {
   "hlaska": "Namier kameru na obrázok s kladkami",
-  "najdene": "Ťukni na Ďalšia kladka a porovnaj!"
+  "najdene": "Pozri, ako kladka pomáha v horách! Potom ťukni na Ďalšia kladka."
  },
  "kameraHD": false,
  "podklad": {
@@ -56,7 +56,8 @@
    0
   ],
   "sirka": 1.0,
-  "vyska": 1.0
+  "vyska": 1.0,
+  "vzadu": true
  },
  "zvuky": {
   "rozpravanie": "uvod.mp3",
@@ -81,5 +82,46 @@
    "fps": 24,
    "hlasitost": 0.45
   }
+ },
+ "naklon": {
+  "max": 100,
+  "citlivost": 0.009,
+  "smer": [
+   -1,
+   1
+  ],
+  "start": [
+   -0.96,
+   0
+  ],
+  "okoloOsi": true,
+  "stredKroku": {
+   "uzol": "Scena",
+   "stred": [
+    0,
+    0
+   ],
+   "najviac": 0.8
+  }
+ },
+ "video": {
+  "subor": "video.mp4",
+  "zvuk": "hory.mp3",
+  "hlasitost": 0.9,
+  "hlasitostPocasReci": 0.35,
+  "alfa": [
+   0.66667,
+   0.33333
+  ],
+  "sirka": 0.56,
+  "pomer": 1.7778,
+  "zdvih": 0,
+  "stred": [
+   0,
+   0
+  ],
+  "rozpravanie": true,
+  "spat": "🎬 Späť na video",
+  "naObrazovku": 1.0
  }
 }
