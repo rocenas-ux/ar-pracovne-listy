@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "27";
+const SABLONA = "28";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -656,7 +656,21 @@ function krokNaObrazovku(pz, objekt, camera, dt) {
 const kamZ = (c) => c.matrixWorld.elements[14];
 
 // ---------------- obsah: 3D model alebo 2D animácia ----------------
-const pct = (e) => { if (e.total) $("#pct").textContent = Math.round((e.loaded / e.total) * 100) + " %"; };
+// Priebeh načítavania 0–100 %: obsah 50, zvuky 20, kamera a marker 30. Údaj len rastie a na 100 % skončí, až keď je všetko pripravené.
+// (Server posiela súbory zbalené, preto pomer stiahnuté/celkové bajty z prehliadača môže presiahnuť 100 % – slúži len ako odhad.)
+const nacitanie = { obsah: 0, zvuky: 0, zvukov: 0, kamera: 0, ukazane: 0, casovac: 0,
+  start() { Object.assign(this, { obsah: 0, zvuky: 0, zvukov: 0, kamera: 0, ukazane: 0 }); clearInterval(this.casovac); this.vypis(); this.casovac = setInterval(() => this.krok(), 50); },
+  krok() {
+    if (this.obsah === 1 && this.kamera < 0.9) this.kamera += (0.9 - this.kamera) * 0.02;   // kamera a marker priebeh nehlásia
+    const ciel = 50 * this.obsah + 20 * (this.zvukov ? this.zvuky / this.zvukov : this.obsah) + 30 * this.kamera;
+    this.ukazane = Math.max(this.ukazane, Math.min(99, this.ukazane + (ciel - this.ukazane) * 0.25)); this.vypis();
+  },
+  zvuk(sl) { this.zvukov++; const h = () => { this.zvuky++; }; sl.then(h, h); return sl; },
+  vypis() { $("#pct").textContent = Math.floor(this.ukazane) + " %"; },
+  koniec() { clearInterval(this.casovac); this.ukazane = 100; this.vypis(); },
+  stop() { clearInterval(this.casovac); },
+};
+const pct = (e) => { if (e.total) nacitanie.obsah = Math.max(nacitanie.obsah, 0.95 * (1 - Math.exp(-1.2 * e.loaded / e.total))); };
 async function nacitajObsah() {
   if (cfg.typ === "2d") {
     const tex = await new THREE.TextureLoader().loadAsync(BASE + cfg.sprite + "?v=" + V, pct);
@@ -670,17 +684,18 @@ async function nacitajObsah() {
 
 async function start() {
   $("#spusti").disabled = true;
-  $("#nacitavam").style.display = "block";
+  $("#nacitavam").style.display = "block"; nacitanie.start();
   odomkniZvuk();
   const video = cfg.video ? pripravVideo() : null;
   try {
+    const zv = (k, f) => f ? nacitanie.zvuk(nacitajZvuk(k, f)) : Promise.resolve();
     const [obsah] = await Promise.all([
-      nacitajObsah(),
-      nacitajZvuk("rozpravanie", Z.rozpravanie).catch(console.error),
-      nacitajZvuk("pozadie", Z.pozadie).catch(console.error),
-      nacitajZvuk("video", cfg.video && cfg.video.zvuk).catch(console.error),
-      nacitajZvuk("pohyb", Z.pohyb && Z.pohyb.zvuk).catch(console.error),
-      ...(cfg.kroky || []).map((k, i) => nacitajZvuk("krok" + i, k.zvuk).catch(console.error)),   // komentár ku každému kroku
+      nacitajObsah().then((o) => { nacitanie.obsah = 1; return o; }),
+      zv("rozpravanie", Z.rozpravanie).catch(console.error),
+      zv("pozadie", Z.pozadie).catch(console.error),
+      zv("video", cfg.video && cfg.video.zvuk).catch(console.error),
+      zv("pohyb", Z.pohyb && Z.pohyb.zvuk).catch(console.error),
+      ...(cfg.kroky || []).map((k, i) => zv("krok" + i, k.zvuk).catch(console.error)),   // komentár ku každému kroku
     ]);
     const mindar = new MindARThree({
       container: $("#ar"), imageTargetSrc: BASE + (cfg.marker || "targets.mind") + "?v=" + V,
@@ -843,7 +858,8 @@ async function start() {
     const zoomNa100 = pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); }));
     const podklady = cfg.podklad ? pridajPodklad(cfg.podklad, cfg.kresba, kotvy) : [];
 
-    $("#start").style.display = "none";
+    nacitanie.koniec();
+    setTimeout(() => { $("#start").style.display = "none"; }, 300);      // nech je na chvíľu vidno 100 %
     const hint = $("#hint"); hint.hidden = false; hint.textContent = T.hlaska;
     const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045, cfg.naklon.start || [0, 0], cfg.naklon.smer || [1, 1]) : null;
     window.__naklon = naklon;
@@ -1096,7 +1112,7 @@ async function start() {
   } catch (err) {
     console.error(err);
     $("#spusti").disabled = false;
-    $("#nacitavam").style.display = "none";
+    $("#nacitavam").style.display = "none"; nacitanie.stop();
     $("#chyba").textContent = "Kameru sa nepodarilo spustiť. Povoľ prístup ku kamere v prehliadači.";
   }
 }
