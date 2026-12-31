@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { ZASTAVENIA, VERZIA } from "./zastavenia.js?v=1";
+import { ZASTAVENIA, VERZIA } from "./zastavenia.js?v=2";
 const $ = (s) => document.querySelector(s), V = "1", V3 = THREE.Vector3;
 const param = new URLSearchParams(location.search);
 $("#verzia").textContent = "Objav vEDU · " + VERZIA + " · © OpenStreetMap contributors";
@@ -73,7 +73,12 @@ const uhol = (n) => Math.atan2(n[0], n[1]);                   // rez smeruje k d
 PREHLAD.yaw = uhol([0.92711, -0.37479]) - 0.35;
 const P = { ciel: PREHLAD.ciel.clone(), sirka: 900, yaw: PREHLAD.yaw - 1.6, sklon: 40 }, C = { ciel: PREHLAD.ciel.clone(), sirka: PREHLAD.sirka, yaw: PREHLAD.yaw, sklon: PREHLAD.sklon };
 let zoom = 1, rychlost = 2.4;
-const nastav = (p, r = 2.4) => { C.ciel.copy(p.ciel); C.sirka = p.sirka; let d = (p.yaw - C.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; C.yaw += d; C.sklon = p.sklon; zoom = 1; rychlost = r; };
+let domov = PREHLAD, volne = true;                            // volne = dá sa posúvať (počas letu do studne nie)
+const nastav = (p, r = 2.4) => { domov = p; posunute(false); C.ciel.copy(p.ciel); C.sirka = p.sirka; let d = (p.yaw - C.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; C.yaw += d; C.sklon = p.sklon; zoom = 1; rychlost = r;
+  if (p.presne && rezim === "ar" && viditelny) {               // nad papierom sa hrad natočí podľa toho, odkiaľ sa telefón práve pozerá
+    const k = svet.worldToLocal(new V3()), v = THREE.MathUtils.radToDeg(Math.atan2(k.y, Math.hypot(k.x, k.z)));
+    C.sklon = Math.min(80, Math.max(-20, p.sklon - v - 26)); C.yaw += Math.atan2(k.x, k.z);
+  } };
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
 let posunY = 0;
 function poloz() {
@@ -94,27 +99,44 @@ const jemne = (u) => u * u * (3 - 2 * u);
 const cakaj = (ms) => beh(ms, () => {});
 
 // ---------------- ovládanie ----------------
-const joy = { x: 0, y: 0 }, gomba = $("#joy i");
-{ const j = $("#joy"); let id = null;
-  const pohyb = (e) => { const r = j.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const d = Math.max(1, Math.hypot(x, y)); joy.x = x / d; joy.y = y / d; gomba.style.transform = `translate(${joy.x * 32}px,${joy.y * 32}px)`; };
-  j.addEventListener("pointerdown", (e) => { id = e.pointerId; j.setPointerCapture(id); pohyb(e); });
-  j.addEventListener("pointermove", (e) => e.pointerId === id && pohyb(e));
-  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) j.addEventListener(t, () => { id = null; joy.x = joy.y = 0; gomba.style.transform = ""; });
-}
-const zv = (f) => { zoom = Math.min(4, Math.max(0.55, zoom * f)); rychlost = 6; };
+// jeden prst otáča, dva prsty približujú a posúvajú; na počítači koliesko a pravé tlačidlo
+function posunute(ano) { $("#domov").hidden = !ano; }
+const zv = (f) => { const z0 = zoom; zoom = Math.min(7, Math.max(0.55, zoom * f)); rychlost = 6; posunute(true); return zoom / z0; };
 $("#plus").onclick = () => zv(1.25); $("#minus").onclick = () => zv(0.8);
-{ const prsty = new Map(), el = $("#ar"); let d0 = 0;
-  el.addEventListener("pointerdown", (e) => { prsty.set(e.pointerId, [e.clientX, e.clientY]); d0 = 0; el.setPointerCapture(e.pointerId); });
-  el.addEventListener("pointermove", (e) => {
-    const p = prsty.get(e.pointerId); if (!p) return;
-    if (prsty.size === 1) { C.yaw += (e.clientX - p[0]) * 0.008; P.yaw += (e.clientX - p[0]) * 0.008; naklon((e.clientY - p[1]) * 0.25); }
-    p[0] = e.clientX; p[1] = e.clientY;
-    if (prsty.size === 2) { const [a, b] = [...prsty.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (d0) zv(d / d0); d0 = d; }
+$("#domov").onclick = () => nastav(domov, 4);
+const bp = new V3(), bq = new V3(), HR = [dom([-150, -150, -5]), dom([150, 150, 115])];
+function podPrstom(x, y, v) {                                 // bod modelu pod prstom, v hĺbke stredu otáčania
+  const kam = kamera(), z = v.copy(P.ciel).applyMatrix4(model.matrixWorld).project(kam).z;
+  return model.worldToLocal(v.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, z).unproject(kam));
+}
+function posun(d) {
+  if (!volne) return;
+  for (const c of [C.ciel, P.ciel]) { c.add(d); c.x = Math.min(HR[1].x, Math.max(HR[0].x, c.x)); c.y = Math.min(HR[1].y, Math.max(HR[0].y, c.y)); c.z = Math.min(HR[0].z, Math.max(HR[1].z, c.z)); }
+  posunute(true);
+}
+const tahaj = (x0, y0, x1, y1) => { podPrstom(x0, y0, bp); podPrstom(x1, y1, bq); posun(bp.sub(bq)); };
+const zvNa = (f, x, y) => { const k = zv(f); if (volne && k !== 1) { podPrstom(x, y, bp); C.ciel.add(bp.sub(P.ciel).multiplyScalar(1 - 1 / k)); } };
+function otoc(dx, dy) {
+  C.yaw += dx * 0.008;
+  if (aktRez) { const s = uhol(akt.rez.n); C.yaw = Math.min(s + 0.95, Math.max(s - 0.95, C.yaw)); }   // pri RTG sa rez neotočí chrbtom
+  naklon(dy * 0.25); rychlost = Math.max(rychlost, 14); posunute(true);
+}
+{ const prsty = new Map(), el = $("#ar"); let pred = null, draha = 0;   // prst môže začať aj na čísle alebo na predmete
+  const dva = () => { const [a, b] = [...prsty.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+  addEventListener("pointerdown", (e) => { if (!e.target.closest("#ar,#ziara,.bod")) return; if (!prsty.size) draha = 0; prsty.set(e.pointerId, [e.clientX, e.clientY, e.button === 2 || e.shiftKey]); pred = prsty.size === 2 ? dva() : null; });
+  addEventListener("click", (e) => { if (draha > 12 && e.target.closest("#ziara,.bod")) { e.stopPropagation(); e.preventDefault(); } draha = 0; }, true);   // ťahanie nie je ťuknutie
+  addEventListener("pointermove", (e) => {
+    const p = prsty.get(e.pointerId); if (!p || !viditelny) return; const x = p[0], y = p[1];
+    p[0] = e.clientX; p[1] = e.clientY; draha += Math.hypot(p[0] - x, p[1] - y);
+    if (prsty.size === 1) { if (p[2]) tahaj(x, y, p[0], p[1]); else otoc(p[0] - x, p[1] - y); }
+    if (prsty.size === 2 && pred) { const n = dva(); tahaj(pred.x, pred.y, n.x, n.y); if (pred.d > 20 && n.d > 20) zvNa(n.d / pred.d, n.x, n.y); pred = n; }
   });
-  for (const t of ["pointerup", "pointercancel"]) el.addEventListener(t, (e) => { prsty.delete(e.pointerId); d0 = 0; });
+  for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => { prsty.delete(e.pointerId); pred = prsty.size === 2 ? dva() : null; });
+  el.addEventListener("wheel", (e) => { e.preventDefault(); if (viditelny) zvNa(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
   for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 }
-function naklon(d) { C.sklon = Math.min(80, Math.max(-5, C.sklon + d)); }
+function naklon(d) { C.sklon = Math.min(80, Math.max(-20, C.sklon + d)); }
 
 // ---------------- panel ----------------
 function panel(nadpis, text, tl = [], otazka = false) {
@@ -124,23 +146,23 @@ function panel(nadpis, text, tl = [], otazka = false) {
   vyska();
 }
 function vyska() { const h = innerWidth > innerHeight && innerHeight <= 520 ? 0 : $("#panel").offsetHeight; $("#ovl").style.bottom = h + "px"; posunCiel = h / innerHeight / 2; }
-let posunCiel = 0;
+let posunCiel = 0, novyPapier = false;
 
 // ---------------- hra ----------------
 let stav = "prehlad", akt = null, aktRez = null, token = null, krok = 0;   // krok = poradové číslo zastavenia, zruší staré prechody
 const bodyEl = ZASTAVENIA.map((z, i) => { const b = document.createElement("button"); b.className = "bod"; b.textContent = i + 1; b.setAttribute("aria-label", z.nazov); b.onclick = () => otvor(z); $("#body").append(b); return b; });
 function farbyBodov() { bodyEl.forEach((b, i) => { b.classList.toggle("caka", !ZASTAVENIA[i].hotovo); b.classList.toggle("mam", mam.has(ZASTAVENIA[i].id)); }); }
 function prehlad() {
-  krok++; stav = "prehlad"; akt = null; nastav(PREHLAD); farbyBodov();
+  krok++; volne = true; stav = "prehlad"; akt = null; nastav(PREHLAD); farbyBodov();
   $("#ilu").hidden = $("#hlbka").hidden = $("#ziara").hidden = true;
   if (token) { model.remove(token); token = null; }
   zavriRez();
-  panel("Vyberte si miesto", "Otáčajte hrad joystickom a ťuknite na svietiace číslo. V skúšobnej verzii je otvorená studňa, číslo 3.");
+  panel("Vyberte si miesto", "Prstom hrad otáčate, dvoma prstami ho priblížite a posuniete. Ťuknite na svietiace číslo. V skúšobnej verzii je otvorená studňa, číslo 3.");
 }
 function otvor(z) {
   if (!z.hotovo) { panel(z.nazov, "Toto miesto pripravujeme. V skúšobnej verzii je otvorená studňa, číslo 3."); return; }
   krok++; stav = "zastavenie"; akt = z; nacitajRez(z).catch(() => {});
-  nastav({ ciel: dom(z.pohlad.ciel), sirka: z.pohlad.sirka, yaw: uhol(z.rez.n) + THREE.MathUtils.degToRad(z.pohlad.bok), sklon: z.pohlad.sklon });
+  nastav({ presne: true, ciel: dom(z.pohlad.ciel), sirka: z.pohlad.sirka, yaw: uhol(z.rez.n) + THREE.MathUtils.degToRad(z.pohlad.bok), sklon: z.pohlad.sklon });
   panel(z.nazov, z.prilet, [{ text: "RTG", ikona: RTG, hl: true, ak: rtg }, { text: "Späť", ak: prehlad }]);
 }
 const RED = 150;                                              // odkiaľ pás začína [m pred rezom]
@@ -152,6 +174,8 @@ async function rtg(btn) {
   if (k !== krok) return;
   stav = "rtg"; aktRez = g; g.visible = true; pas.visible = true; $("#ilu").hidden = false;
   panel(z.nazov, "RTG svieti cez múry…");
+  volne = false; nastav({ presne: true, ciel: dom(z.pohladRtg.ciel), sirka: z.pohladRtg.sirka, yaw: uhol(z.rez.n) + THREE.MathUtils.degToRad(z.pohladRtg.bok), sklon: z.pohladRtg.sklon });   // najprv sa hrad natočí rezom k dieťaťu
+  rovinaNa(z, RED); ziar.value = 1; await cakaj(900); if (k !== krok) return;
   await beh(3200, (u) => { if (k !== krok) return; rovinaNa(z, RED * (1 - jemne(u))); ziar.value = Math.min(1, (1 - u) * 6); });
   if (k !== krok) return;
   pas.visible = false; ziar.value = 0;
@@ -163,6 +187,7 @@ async function rtg(btn) {
     await beh(L.trvanie * 1000, (u) => { if (k !== krok) return; const q = jemne(u); rychlost = 9; C.ciel.lerpVectors(a, b, q); C.sirka = THREE.MathUtils.lerp(s0, L.sirka, Math.min(1, q * 3)); h.innerHTML = Math.round(q * L.metre) + " m<small>pod nádvorím</small>"; });
     if (k !== krok) return;
   }
+  volne = true; domov = { presne: true, ciel: C.ciel.clone(), sirka: C.sirka, yaw: uhol(z.rez.n), sklon: z.pohladRtg.sklon };
   stav = "predmet"; $("#ziara").hidden = false;
   panel(z.nazov, z.najdene, [{ text: "Vziať predmet", hl: true, ak: otazka }, { text: "Späť", ak: prehlad }]);
 }
@@ -210,17 +235,17 @@ async function spustiAR() {
     kotva = mindar.addAnchor(0);
     const papier = new THREE.Mesh(new THREE.PlaneGeometry(1.129, 1.597), new THREE.MeshBasicMaterial({ color: 0xf4f1ea, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: 0.8, depthWrite: false, depthTest: false })); papier.position.y = -0.106; papier.renderOrder = -1; kotva.group.add(papier);
     mindar.scene.add(svetla());
-    kotva.onTargetFound = () => { $("#mier").hidden = true; viditelny = true; window.__najdene = true; };
+    kotva.onTargetFound = () => { $("#mier").hidden = true; viditelny = true; window.__najdene = true; if (novyPapier) { novyPapier = false; svet.updateWorldMatrix(true, false); nastav(domov); } };
     kotva.onTargetLost = () => { if (rezim === "ar") { $("#mier").hidden = false; viditelny = false; } };
   }
   kotva.visible = false; kotva.group.visible = false;       // pri návrate na papier hľadaj list nanovo
   await mindar.start();
-  rezim = "ar"; viditelny = false; document.body.classList.remove("stol"); $("#mier").hidden = false; $("#poloz").textContent = "Polož telefón"; kotva.group.add(svet);
+  rezim = "ar"; viditelny = false; novyPapier = true; document.body.classList.remove("stol"); $("#mier").hidden = false; $("#poloz").textContent = "Bez papiera"; kotva.group.add(svet);
 }
 function spustiStol() {
   if (mindar && rezim === "ar") { try { mindar.stop(); } catch (e) {} }
   if (!renderer) { renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio < 2, alpha: true }); $("#ar").append(renderer.domElement); pripravRenderer(); }
-  rezim = "stol"; viditelny = true; document.body.classList.add("stol"); $("#mier").hidden = true; $("#poloz").textContent = "Späť na papier"; scena3.stol.add(svet); rozmer();
+  rezim = "stol"; viditelny = true; document.body.classList.add("stol"); $("#mier").hidden = true; $("#poloz").textContent = "Späť na papier"; scena3.stol.add(svet); nastav(domov); rozmer();
 }
 function pripravRenderer() { renderer.localClippingEnabled = true; renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setClearColor(0, 0); renderer.setAnimationLoop(slucka); }
 function rozmer() {
@@ -257,7 +282,6 @@ function rozloz(kam) {
 function slucka(t) {
   const dt = Math.min(0.1, (t - cas0) / 1000 || 0.016); cas0 = t; fps += (1 / dt - fps) * 0.05;
   if (viditelny) for (const b of [...behy]) { b.t += dt * 1000; const u = Math.min(1, b.t / b.ms); b.f(u); if (u >= 1) { behy.delete(b); b.ok(); } }   // bez papiera sa dej zastaví
-  if (joy.x || joy.y) { C.yaw += joy.x * dt * 1.9; naklon(joy.y * dt * 45); rychlost = 8; }
   const f = 1 - Math.exp(-dt * rychlost); P.ciel.lerp(C.ciel, f); P.sirka += (C.sirka / zoom - P.sirka) * f; P.yaw += (C.yaw - P.yaw) * f; P.sklon += (C.sklon - P.sklon) * f;
   posunY += (posunCiel * 2 * kamStol.position.z * Math.tan(THREE.MathUtils.degToRad(15)) * 0.9 - posunY) * f;
   if (token) token.rotation.y += dt * 0.9;
