@@ -91,7 +91,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "35";
+const SABLONA = "36";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -395,9 +395,27 @@ function drzNadZemou(pz, rezerva = 0.012) {
 }
 
 // ---------------- obloha pre odlesky laku (vykreslená v prehliadači, nič sa nesťahuje) ----------------
+// cfg.lesk.obloha: "slnko" – sýtejšia obloha s jasným slnkom a svetlým obzorom; po plechoch pri náklone prebehne zreteľnejší kovový odlesk
 let _obloha = null;
+function oblohaSoSlnkom(renderer) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
+  [[0, "#2f83ea"], [0.3, "#5aa9f6"], [0.46, "#cfe6fb"], [0.5, "#f4f9ff"], [0.54, "#a9bccb"], [1, "#5d6f7c"]].forEach(([a, b]) => gr.addColorStop(a, b));
+  g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  for (const [x, y, w, v] of [[40, 66, 62, 11], [130, 42, 46, 9], [215, 80, 72, 12], [300, 38, 52, 10], [372, 70, 60, 12], [455, 48, 50, 11]]) {   // oblaky s mäkkým okrajom (bez filter: blur, ten Safari nemá)
+    g.save(); g.translate(x, y); g.rotate(-0.12); g.scale(1, v / w);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, w * 1.25); rg.addColorStop(0, "rgba(255,255,255,1)"); rg.addColorStop(0.55, "rgba(255,255,255,0.85)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = rg; g.fillRect(-w * 1.25, -w * 1.25, w * 2.5, w * 2.5); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, toneMapped: false })));
+  const sl = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(26, 24, 21), toneMapped: false })); sl.position.set(-5.2, 6.6, 1.5); s.add(sl);
+  s.rotation.x = Math.PI / 3; s.updateMatrixWorld(true);        // telefón sa pozerá na list zhora – obloha je preto nad papierom, nie za ním
+  return new THREE.PMREMGenerator(renderer).fromScene(s, 0.01).texture;
+}
 function oblohaPreOdlesky(renderer) {
   if (_obloha) return _obloha;
+  if (cfg.lesk.obloha === "slnko") return (_obloha = oblohaSoSlnkom(renderer));
   const W = 512, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
   const gr = g.createLinearGradient(0, 0, 0, H);
@@ -604,6 +622,45 @@ function pridajOblaky(model) {
       for (const sp of kusy) sp.material.opacity = A * Math.max(0, okraj);
     }
   };
+}
+// cfg.dym = { objekt: "Bf109_LET", vyfuky: [[x, y, z], …], pauza: [6, 14], sila: 1, krytie: 0.6, farby: [pri výfuku, rozptýlený] }  – raz za čas krátky priesvitný obláčik dymu z výfukov
+// (súradnice ústí v uzle „objekt“, predok +Z); prúd vzduchu ho odnesie dozadu a rozpustí
+function pridajDym(model, renderer, camera) {
+  const D = cfg.dym, uzol = D && model.getObjectByName(D.objekt); if (!uzol) return null;
+  const N = 200, A = new Float32Array(N * 3), B = new Float32Array(N * 4), geo = new THREE.BufferGeometry();
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  for (let i = 0; i < 34; i++) {
+    const a = i * 2.4, r = 5.6 * Math.sqrt(i), x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, q = g.createRadialGradient(x, y, 0, x, y, 14 + (i * 7) % 13);
+    q.addColorStop(0, `rgba(255,255,255,${0.34 - 0.008 * i})`); q.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
+  }
+  geo.setAttribute("position", new THREE.BufferAttribute(A, 3)); geo.setAttribute("stav", new THREE.BufferAttribute(B, 4));
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { mapa: { value: new THREE.CanvasTexture(c) }, mierka: { value: 1 }, f0: { value: new THREE.Color((D.farby || [])[0] || "#0e0e11") }, f1: { value: new THREE.Color((D.farby || [])[1] || "#5c616b") } },
+    vertexShader: "attribute vec4 stav; uniform float mierka; varying vec3 s; void main(){ s = stav.yzw; vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = stav.y > 0.0 ? stav.x * length(modelViewMatrix[0].xyz) * mierka / -v.z : 0.0; }",
+    fragmentShader: "uniform sampler2D mapa; uniform vec3 f0, f1; varying vec3 s; void main(){ vec2 u = gl_PointCoord - 0.5; float c = cos(s.y), d = sin(s.y); u = vec2(c * u.x - d * u.y, d * u.x + c * u.y) + 0.5; float a = texture2D(mapa, u).a * s.x; if (a < 0.003) discard; gl_FragColor = vec4(mix(f0, f1, s.z), a); \n#include <colorspace_fragment>\n }" });
+  const body = new THREE.Points(geo, mat); body.frustumCulled = false; body.visible = false; body.renderOrder = 5; uzol.add(body);
+  const n = (a, b) => a + Math.random() * (b - a), P = D.pauza || [6, 14], vel = new THREE.Vector2(), cast = [];
+  let cakaj = n(1.6, 3.2), fuka = 0, sila = 1, zvysok = 0;
+  const krok = (dt) => {
+    mat.uniforms.mierka.value = renderer.getDrawingBufferSize(vel).y * camera.projectionMatrix.elements[5] / 2;
+    if (fuka > 0) {
+      fuka -= dt; zvysok += dt * 130 * sila * (0.35 + 0.65 * Math.max(0, Math.sin(fuka * 15)));
+      while (zvysok > 1) {
+        zvysok--; if (cast.length >= N) continue;
+        const [x, y, z] = D.vyfuky[Math.random() * D.vyfuky.length | 0], st = Math.sign(x);
+        cast.push({ x, y: y + n(-0.03, 0.03), z, vx: st * n(0.05, 0.28), vy: n(0.1, 0.42), vz: -n(1.9, 2.9), t: 0, T: n(1.3, 2.5), r: n(0, 6.3), o: n(-1.6, 1.6), s: n(0.85, 1.25) });
+      }
+    } else if ((cakaj -= dt) < 0) { fuka = n(0.45, 0.85); sila = n(0.7, 1.05) * (D.sila ?? 1); cakaj = n(...P); }
+    let i = 0;
+    for (let k = cast.length; k--;) {
+      const e = cast[k]; e.t += dt; if (e.t >= e.T) { cast.splice(k, 1); continue; }
+      const q = e.t / e.T; e.x += e.vx * dt; e.y += (e.vy + Math.sin(e.t * 7 + e.r) * 0.25) * dt; e.z += e.vz * (1 - 0.35 * q) * dt;
+      A.set([e.x, e.y, e.z], i * 3); B.set([(0.2 + 1.25 * Math.pow(q, 0.8)) * e.s, (D.krytie ?? 0.6) * Math.min(1, q * 14) * Math.pow(1 - q, 1.5), e.r + e.o * e.t, q], i * 4); i++;
+    }
+    body.visible = i > 0;
+    if (i) { geo.setDrawRange(0, i); geo.attributes.position.needsUpdate = geo.attributes.stav.needsUpdate = true; }
+  };
+  window.__dym = () => { fuka = 0.8; sila = 1; };                 // len na testovanie
+  return krok;
 }
 // cfg.varianty = [{ nazov, farba, textury: { material: "subor.jpg" }, farby: { material: "#hex" } }]  – tlačidlá na prepínanie
 function pripravVarianty(koren) {
@@ -905,7 +962,7 @@ async function start() {
       stojan.position.set(...(m.posun || cfg.posun || [0, 0]), 0);
       const telo = new THREE.Group();                         // to, čo sa točí / vznáša
       stojan.add(telo);
-      let mixer = null, plocha = null, rotory = [], oblaky = null, vykrutUzol = null, vykrutQ0 = null, modelRef = null;
+      let mixer = null, plocha = null, rotory = [], oblaky = null, dym = null, vykrutUzol = null, vykrutQ0 = null, modelRef = null;
       if (cfg.typ === "2d") {
         const w = m.sirka ?? cfg.sirka ?? 0.8, h = w * cfg.pomer;
         plocha = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
@@ -964,7 +1021,7 @@ async function start() {
           }
         });
         if (cfg.vykrut) { vykrutUzol = model.getObjectByName(cfg.vykrut.objekt) || null; if (vykrutUzol) vykrutQ0 = vykrutUzol.quaternion.clone(); else console.warn("Výkrut: uzol sa nenašiel", cfg.vykrut.objekt); }
-        oblaky = pridajOblaky(model);
+        oblaky = pridajOblaky(model); dym = pridajDym(model, renderer, camera);
         if (obsah.gltf.animations.length) {
           mixer = new THREE.AnimationMixer(model);
           obsah.gltf.animations.forEach((c) => mixer.clipAction(c).play());
@@ -977,7 +1034,7 @@ async function start() {
         const vt = new THREE.Group(); const vp = videoPlocha(video); vt.add(vp); videoSkup.userData.paralaxa = vp.userData.paralaxa; videoSkup.userData.vynuluj = vp.userData.vynuluj; videoSkup.add(vt); videoSkup.userData.telo = vt;
         kotvy[i].group.add(videoSkup);
       }
-      return { stojan, telo, mixer, plocha, rotory, oblaky, vykrutUzol, vykrutQ0, kotva: kotvy[i], videoSkup, model: modelRef, y0: modelRef ? modelRef.rotation.y : 0 };
+      return { stojan, telo, mixer, plocha, rotory, oblaky, dym, vykrutUzol, vykrutQ0, kotva: kotvy[i], videoSkup, model: modelRef, y0: modelRef ? modelRef.rotation.y : 0 };
     });
     if (obsah.gltf) pripravVarianty(obsah.gltf.scene);
     const zoomNa100 = pripojZoom((z) => polozky.forEach((p) => { p.telo.scale.setScalar(z); if (p.videoSkup) p.videoSkup.userData.telo.scale.setScalar(z); if (rozmazanie) rozmazanie.zoom(z); }));
@@ -1213,6 +1270,7 @@ async function start() {
         if (pz.rotory.length) tocRotory(pz.rotory, dt);
         if (drzim && pz.model) pz.model.rotation.y += dt * (cfg.otocTlacidlo.rychlost ?? 1.5);
         if (pz.oblaky) pz.oblaky(dt);
+        if (pz.dym && pz.kotva.group.visible) pz.dym(Math.min(dt, 0.05));
         if (pz.videoSkup && pz.videoSkup.visible && pz.kotva.group.visible) {   // video sa natočí k telefónu
           camera.getWorldPosition(kam);
           pz.kotva.group.getWorldQuaternion(qa);
