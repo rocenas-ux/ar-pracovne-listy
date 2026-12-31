@@ -1,12 +1,12 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { ZASTAVENIA, VERZIA } from "./zastavenia.js?v=2";
-const $ = (s) => document.querySelector(s), V = "1", V3 = THREE.Vector3;
+import { ZASTAVENIA, VERZIA, FINALE } from "./zastavenia.js?v=3";
+import { TOKENY, IKONY, vrecko } from "./tokeny.js?v=3";
+const $ = (s) => document.querySelector(s), V = "3", V3 = THREE.Vector3;
 const param = new URLSearchParams(location.search);
 $("#verzia").textContent = "Objav vEDU · " + VERZIA + " · © OpenStreetMap contributors";
 const RTG = '<svg viewBox="-16 -16 32 32"><circle r="15.5" fill="#0B2146"/><g fill="#FF9800"><circle r="3"/>' + [0, 120, 240].map((u) => `<path transform="rotate(${u})" d="M-2.6 -4.5L-6.6 -11.4A13.2 13.2 0 0 1 6.6 -11.4L2.6 -4.5A5.2 5.2 0 0 0 -2.6 -4.5Z"/>`).join("") + "</g></svg>";
 $("#ilu").innerHTML = RTG + "<span>ilustračný pohľad</span>";
-const VEDRO = '<svg viewBox="0 0 64 64" fill="none" stroke="#0B2146" stroke-width="4"><path d="M12 24C12 2 52 2 52 24"/><path d="M10 24H54L48 58H16Z" fill="#fff"/><path d="M12 34H52M15 48H49M25 24L27 58M39 24L37 58"/></svg>';
 
 // ---------------- pamäť vreca ----------------
 let mam = new Set();
@@ -44,7 +44,12 @@ async function nacitajHrad() {
   g.traverse((o) => { if (o.isMesh) { if (!mm.has(o.material)) mm.set(o.material, lacny(o.material)); o.material = mm.get(o.material); if (/Rieka/.test(o.material.name)) o.material.color.set(0x3f7f96); } });
   hrad = g; model.add(g);
 }
+function uvolniRez(id) {                                       // v pamäti ostáva vnútro len jedného miesta (slabšie telefóny)
+  const p = rezy[id]; delete rezy[id];
+  p.then((g) => { model.remove(g); g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); }).catch(() => {});
+}
 function nacitajRez(z) {
+  for (const id of Object.keys(rezy)) if (id !== z.id) uvolniRez(id);
   return rezy[z.id] ||= nacitaj(z.rez.subor).then((g) => {
     g.traverse((o) => { if (o.isMesh) { const m = o.material; o.material = new THREE.MeshBasicMaterial({ map: m.map, vertexColors: true, side: THREE.DoubleSide }); if (m.map) { m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.anisotropy = 4; } } });
     g.visible = false; model.add(g); return g;
@@ -54,18 +59,20 @@ function nacitajRez(z) {
 const pas = new THREE.Mesh(new THREE.PlaneGeometry(330, 175), new THREE.MeshBasicMaterial({ color: 0xffa51f, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
 pas.visible = false; model.add(pas);
 
-function vedro() {
-  const g = new THREE.Group(), dr = new THREE.MeshLambertMaterial({ color: 0xa8683a, side: THREE.DoubleSide, flatShading: true }), dr2 = new THREE.MeshLambertMaterial({ color: 0x8c5128, side: THREE.DoubleSide, flatShading: true }), ko = new THREE.MeshLambertMaterial({ color: 0x59616b });
-  const N = 14, h = 1.5;
-  for (let i = 0; i < N; i++) {                               // dosky
-    const u = Math.PI * 2 / N, s = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.6, h + (i % 3) * 0.03, 2, 1, true, i * u + 0.02, u - 0.04), i % 2 ? dr : dr2); g.add(s);
+
+// iskry z komína fary
+const N_I = 90, iskG = new THREE.BufferGeometry(); iskG.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N_I * 3), 3)); iskG.setAttribute("color", new THREE.BufferAttribute(new Float32Array(N_I * 4), 4));
+const iskry = new THREE.Points(iskG, new THREE.PointsMaterial({ size: 6 * Math.min(devicePixelRatio, 1.75), sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false }));
+iskry.visible = false; iskry.frustumCulled = false; model.add(iskry); let iskC = 0;
+function hybIskry(dt) {
+  if (!iskry.visible) return; iskC += dt; const p = iskG.attributes.position, c = iskG.attributes.color, { z, vietor } = iskry.userData;
+  for (let i = 0; i < N_I; i++) {
+    const f = i * 0.61803 % 1, u = (iskC * (0.22 + 0.12 * f) + i * 0.37) % 1, d = 13 * u * u + 2 * u, sv = (1 - u) * (0.65 + 0.35 * Math.sin(iskC * 17 + i * 5));
+    p.setXYZ(i, z[0] + vietor[0] * d + Math.sin(i * 7.1 + u * 9) * (0.25 + u), z[2] + 5.5 * u - 4 * u * u + Math.sin(i * 3.3 + u * 7) * (0.2 + u * 0.8), -(z[1] + vietor[1] * d) + Math.cos(i * 5.7 + u * 8) * (0.25 + u));
+    c.setXYZW(i, 1, 0.42 - 0.34 * u, 0.02, Math.min(1, sv * 1.6));
   }
-  const dno = new THREE.Mesh(new THREE.CircleGeometry(0.62, 18), dr2); dno.rotation.x = -Math.PI / 2; dno.position.y = -h / 2 + 0.1; g.add(dno);
-  for (const [y, r] of [[0.45, 0.755], [-0.42, 0.655]]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.03, r + 0.005, 0.15, 24, 1, true), ko); t.position.y = y; g.add(t); }
-  const u = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 6, 20, Math.PI), ko); u.position.y = 0.55; u.rotation.x = 0.12; g.add(u);
-  return g;
+  p.needsUpdate = c.needsUpdate = true;
 }
-const TOKENY = { vedro };
 
 // ---------------- pohľad: cieľ, šírka záberu v metroch, otočenie, sklon ----------------
 const PREHLAD = { ciel: dom([-3, 32, 52]), sirka: 185, yaw: 0, sklon: 12 };
@@ -77,7 +84,7 @@ let domov = PREHLAD, volne = true;                            // volne = dá sa 
 const nastav = (p, r = 2.4) => { domov = p; posunute(false); C.ciel.copy(p.ciel); C.sirka = p.sirka; let d = (p.yaw - C.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; C.yaw += d; C.sklon = p.sklon; zoom = 1; rychlost = r;
   if (p.presne && rezim === "ar" && viditelny) {               // nad papierom sa hrad natočí podľa toho, odkiaľ sa telefón práve pozerá
     const k = svet.worldToLocal(new V3()), v = THREE.MathUtils.radToDeg(Math.atan2(k.y, Math.hypot(k.x, k.z)));
-    C.sklon = Math.min(80, Math.max(-20, p.sklon - v - 26)); C.yaw += Math.atan2(k.x, k.z);
+    C.sklon = Math.min(80, Math.max(-20, p.sklon - v - 26)); C.yaw += Math.atan2(k.x, k.z); C.sirka = p.sirka * 1.2;
   } };
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4();
 let posunY = 0;
@@ -156,11 +163,12 @@ function prehlad() {
   krok++; volne = true; stav = "prehlad"; akt = null; nastav(PREHLAD); farbyBodov();
   $("#ilu").hidden = $("#hlbka").hidden = $("#ziara").hidden = true;
   if (token) { model.remove(token); token = null; }
-  zavriRez();
-  panel("Vyberte si miesto", "Prstom hrad otáčate, dvoma prstami ho priblížite a posuniete. Ťuknite na svietiace číslo. V skúšobnej verzii je otvorená studňa, číslo 3.");
+  iskry.visible = false; koniecFinale(); zavriRez();
+  const vsetko = mam.size >= 5;
+  panel("Vyberte si miesto", vsetko ? "Máte všetkých päť predmetov. Otvorte vrece, alebo si miesta pozrite znova." : "Prstom hrad otáčate, dvoma prstami ho priblížite a posuniete. Ťuknite na číslo.", vsetko ? [{ text: "Otvoriť vrece", hl: true, ak: finale }] : []);
 }
 function otvor(z) {
-  if (!z.hotovo) { panel(z.nazov, "Toto miesto pripravujeme. V skúšobnej verzii je otvorená studňa, číslo 3."); return; }
+  if (!z.hotovo) { panel(z.nazov, "Toto miesto pripravujeme."); return; }
   krok++; stav = "zastavenie"; akt = z; nacitajRez(z).catch(() => {});
   nastav({ presne: true, ciel: dom(z.pohlad.ciel), sirka: z.pohlad.sirka, yaw: uhol(z.rez.n) + THREE.MathUtils.degToRad(z.pohlad.bok), sklon: z.pohlad.sklon });
   panel(z.nazov, z.prilet, [{ text: "RTG", ikona: RTG, hl: true, ak: rtg }, { text: "Späť", ak: prehlad }]);
@@ -179,12 +187,13 @@ async function rtg(btn) {
   await beh(3200, (u) => { if (k !== krok) return; rovinaNa(z, RED * (1 - jemne(u))); ziar.value = Math.min(1, (1 - u) * 6); });
   if (k !== krok) return;
   pas.visible = false; ziar.value = 0;
+  if (z.iskry) { iskry.userData = z.iskry; iskry.visible = true; }
   panel(z.nazov, z.rtg);
-  token = TOKENY[z.token.typ](); token.position.copy(dom(z.token.kde)); model.add(token);
+  token = TOKENY[z.token.typ](); token.scale.setScalar(z.token.mier || 1); token.position.copy(dom(z.token.kde)); model.add(token);
   if (z.let) {
-    const L = z.let, a = dom(L.od), b = dom(L.po), s0 = C.sirka, h = $("#hlbka"); await cakaj(900); if (k !== krok) return;
-    h.hidden = false;
-    await beh(L.trvanie * 1000, (u) => { if (k !== krok) return; const q = jemne(u); rychlost = 9; C.ciel.lerpVectors(a, b, q); C.sirka = THREE.MathUtils.lerp(s0, L.sirka, Math.min(1, q * 3)); h.innerHTML = Math.round(q * L.metre) + " m<small>pod nádvorím</small>"; });
+    const L = z.let, a = dom(L.od), b = dom(L.po), s0 = C.sirka, h = $("#hlbka"); await cakaj((L.pred || 0.9) * 1000); if (k !== krok) return;
+    h.hidden = !L.metre;
+    await beh(L.trvanie * 1000, (u) => { if (k !== krok) return; const q = jemne(u); rychlost = 9; C.ciel.lerpVectors(a, b, q); C.sirka = THREE.MathUtils.lerp(s0, L.sirka, Math.min(1, q * 3)); if (L.metre) h.innerHTML = Math.round(q * L.metre) + " m<small>pod nádvorím</small>"; });
     if (k !== krok) return;
   }
   volne = true; domov = { presne: true, ciel: C.ciel.clone(), sirka: C.sirka, yaw: uhol(z.rez.n), sklon: z.pohladRtg.sklon };
@@ -209,7 +218,7 @@ async function vezmi(z) {
     token.position.lerpVectors(od, c, q); token.scale.setScalar(s1 * (1 - q * 0.85)); });
   uloz(); $("#vrece").classList.remove("skok"); void $("#vrece").offsetWidth; $("#vrece").classList.add("skok");
   if (k !== krok) return; if (token) { model.remove(token); token = null; }
-  panel(z.predmet + (uz ? " už máte" : " je vo vreci"), mam.size >= 5 ? "Máte všetkých päť predmetov!" : "Predmety si telefón zapamätá.", [{ text: "Späť na hrad", hl: true, ak: prehlad }]);
+  panel(z.predmet + (uz ? " už máte" : " je vo vreci"), mam.size >= 5 ? "Máte všetkých päť predmetov!" : "Predmety si telefón zapamätá.", mam.size >= 5 ? [{ text: "Otvoriť vrece", hl: true, ak: finale }, { text: "Späť na hrad", ak: prehlad }] : [{ text: "Späť na hrad", hl: true, ak: prehlad }]);
 }
 async function zavriRez() {
   if (!aktRez) return; const g = aktRez; aktRez = null; pas.visible = false; ziar.value = 0;
@@ -219,11 +228,48 @@ async function zavriRez() {
 }
 $("#vrece").onclick = () => {
   $("#vtext").textContent = mam.size ? `Máte ${mam.size} z 5 predmetov.` : "Zatiaľ je prázdne. Predmety nájdete cez RTG.";
-  $("#mriezka").innerHTML = ZASTAVENIA.map((z) => mam.has(z.id) ? `<div class="mam">${z.id === "studna" ? VEDRO : ""}<span>${z.predmet}<br>${z.rok}</span></div>` : "<div><b>?</b><span>" + z.nazov + "</span></div>").join("");
-  $("#vrecko").hidden = false;
+  $("#mriezka").innerHTML = ZASTAVENIA.map((z) => mam.has(z.id) ? `<div class="mam">${IKONY[z.token.typ]}<span>${z.predmet}<br>${z.rok}</span></div>` : "<div><b>?</b><span>" + z.nazov + "</span></div>").join("");
+  $("#otvor").hidden = mam.size < 5; $("#vrecko").hidden = false;
 };
+$("#otvor").onclick = () => { $("#vrecko").hidden = true; finale(); };
 $("#vspat").onclick = () => { $("#vrecko").hidden = true; };
 $("#odznova").onclick = () => { mam.clear(); uloz(); $("#vrecko").hidden = true; prehlad(); };
+
+// ---------------- finále: zoradenie predmetov a príbeh hradu ----------------
+const fin = new THREE.Group(); fin.visible = false; scena3.stol.add(fin); let finVrece = null, finT = null;
+function koniecFinale() { if (!fin.visible) return; fin.visible = false; svet.visible = true; if (finT) { fin.remove(finT); finT = null; } document.body.classList.remove("fin"); }
+const karta = (z, el = "button") => { const e = document.createElement(el); e.className = "karta"; e.innerHTML = IKONY[z.typ || z.token.typ] + `<span>${z.predmet}</span><b>${z.rok}</b>`; return e; };
+function finale() {
+  krok++; stav = "finale"; akt = null; aktRez = null; if (token) { model.remove(token); token = null; }
+  iskry.visible = pas.visible = false; ziar.value = 0; rovinaM.constant = 1e4; for (const id of Object.keys(rezy)) uvolniRez(id);
+  $("#ilu").hidden = $("#hlbka").hidden = $("#ziara").hidden = true;
+  if (rezim === "ar") spustiStol();                             // vrece sa otvára na obrazovke, papier netreba držať v zábere
+  document.body.classList.add("fin"); svet.visible = false; fin.visible = true; posunute(false);
+  if (!finVrece) { finVrece = vrecko(0xc9a56b, 0xff9800); fin.add(finVrece); }
+  finVrece.scale.setScalar(0.23); finVrece.position.set(0, 0, 0);
+  const poradie = [...ZASTAVENIA].sort((a, b) => a.rok - b.rok), pomiesane = [2, 4, 0, 3, 1].map((i) => poradie[i]); let n = 0;
+  panel("Vrece je plné", FINALE.uvod); const t = $("#tlac"); t.className = "karty"; t.hidden = false;
+  for (const z of pomiesane) {
+    const e = karta(z); t.append(e);
+    e.onclick = () => {
+      if (z !== poradie[n]) { e.classList.remove("nie"); void e.offsetWidth; e.classList.add("nie"); $("#text").textContent = FINALE.zle; vyska(); return; }
+      n++; e.disabled = true; e.classList.add("ano"); e.style.order = n - 9; $("#text").textContent = FINALE.uvod; vyska();
+      if (n === 5) { const k = krok; cakaj(900).then(() => { if (k === krok) pribeh([...poradie, FINALE.bonus], 0); }); }
+    };
+  }
+  vyska();
+}
+async function pribeh(P_, i) {                                  // predmet vyletí z vreca a prehovorí
+  const k = krok, z = P_[i]; if (finT) fin.remove(finT);
+  const vr = finVrece, y0 = vr.position.y, s0 = vr.scale.x; finT = TOKENY[z.typ || z.token.typ](); finT.scale.setScalar(0.001); fin.add(finT); const t = finT;
+  panel(z.predmet + " · " + z.rok, z.pribeh, [{ text: "Ďalej", hl: true, ak: () => { krok++; i + 1 < P_.length ? pribeh(P_, i + 1) : zaver(P_); } }]);
+  await beh(1100, (u) => { if (k !== krok) return; const q = jemne(u); vr.position.y = THREE.MathUtils.lerp(y0, -0.36, q); vr.scale.setScalar(THREE.MathUtils.lerp(s0, 0.13, q)); const w = jemne(Math.max(0, (u - 0.25) / 0.75)); t.position.set(0, THREE.MathUtils.lerp(-0.25, 0.1, w), 0.05); t.scale.setScalar(0.02 + 0.2 * w); });
+}
+function zaver(P_) {
+  if (finT) { fin.remove(finT); finT = null; } finVrece.position.y = 0.05; finVrece.scale.setScalar(0.23);
+  panel("Príbeh hradu", FINALE.zaver + " " + FINALE.list, [{ text: "Späť na hrad", hl: true, ak: prehlad }]);
+  const os = document.createElement("div"); os.className = "karty os"; for (const z of P_.slice(0, 5)) { const e = karta(z, "div"); os.append(e); } $("#tlac").prepend(os); vyska();
+}
 
 // ---------------- kamera: papier alebo stôl ----------------
 const kamera = () => rezim === "ar" ? mindar.camera : kamStol;
@@ -263,12 +309,12 @@ async function zacni(ar) {
   $("#spusti").disabled = $("#bez").disabled = true; $("#chyba").textContent = "";
   try { if (ar) await spustiAR(); else spustiStol(); }
   catch (e) { console.warn(e); $("#chyba").textContent = "Kamera sa nespustila. Povoľte ju v prehliadači alebo pokračujte bez kamery."; $("#spusti").disabled = $("#bez").disabled = false; return; }
-  $("#start").hidden = true; $("#hra").hidden = false; prehlad(); rozmer(); nacitajRez(ZASTAVENIA.find((z) => z.hotovo)).catch(() => {});
+  $("#start").hidden = true; $("#hra").hidden = false; prehlad(); rozmer(); 
 }
 $("#spusti").onclick = () => zacni(true); $("#bez").onclick = () => zacni(false);
 
 // ---------------- slučka ----------------
-let cas0 = 0; const q = new V3(); let fps = 0;
+let cas0 = 0, kyv = 0; const q = new V3(); let fps = 0;
 function naObraz(el, bod, kam) {
   q.copy(bod).applyMatrix4(model.matrixWorld).project(kam); const x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight, ok = viditelny && q.z < 1 && x > 10 && x < innerWidth - 10 && y > 60 && y < innerHeight - 40;
   el.style.visibility = ok ? "visible" : "hidden"; if (ok) el.style.transform = `translate(${x}px,${y}px)`;
@@ -284,13 +330,15 @@ function slucka(t) {
   if (viditelny) for (const b of [...behy]) { b.t += dt * 1000; const u = Math.min(1, b.t / b.ms); b.f(u); if (u >= 1) { behy.delete(b); b.ok(); } }   // bez papiera sa dej zastaví
   const f = 1 - Math.exp(-dt * rychlost); P.ciel.lerp(C.ciel, f); P.sirka += (C.sirka / zoom - P.sirka) * f; P.yaw += (C.yaw - P.yaw) * f; P.sklon += (C.sklon - P.sklon) * f;
   posunY += (posunCiel * 2 * kamStol.position.z * Math.tan(THREE.MathUtils.degToRad(15)) * 0.9 - posunY) * f;
-  if (token) token.rotation.y += dt * 0.9;
+  kyv += dt; if (token) token.rotation.y = Math.sin(kyv * 1.3) * 0.7 - P.yaw;   // predmet sa kýve čelom k dieťaťu
+  hybIskry(dt);
+  if (fin.visible) { fin.position.y = posunY; finVrece.rotation.y += dt * 0.35; if (finT) finT.rotation.y = Math.sin(kyv * 1.1) * 0.75; }
   poloz(); const kam = kamera();
   const pr = stav === "prehlad"; bodyEl.forEach((b) => { b.hidden = !pr; }); if (pr) rozloz(kam);
   if (!$("#ziara").hidden && token) naObraz($("#ziara"), token.position, kam);
   renderer.render(rezim === "ar" ? mindar.scene : scena3.stol, kam);
 }
 window.__stav = () => ({ rezim, stav, viditelny, fps: Math.round(fps), troj: renderer.info.render.triangles, volania: renderer.info.render.calls, mam: [...mam], P: { ...P, ciel: P.ciel.toArray() } });
-window.__hra = { otvor, ZASTAVENIA, P, C };
+window.__hra = { iskry, finale, mam, otvor, ZASTAVENIA, P, C };
 nacitajHrad().then(() => { $("#nac i").style.width = "100%"; $("#spusti").textContent = "Spustiť kameru"; $("#spusti").disabled = $("#bez").disabled = false; if (param.has("stol")) zacni(false); })
   .catch((e) => { console.error(e); $("#spusti").textContent = "Chyba načítania"; $("#chyba").textContent = "Hrad sa nepodarilo načítať. Skontrolujte internet a obnovte stránku."; });
