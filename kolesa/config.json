@@ -1,6 +1,6 @@
 {
  "nazov": "Ozubené kolesá",
- "verzia": "14",
+ "verzia": "15",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako sa ozubené kolesá navzájom roztáčajú!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -9,7 +9,7 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 0.1425,
+ "mierka": 0.2,
  "posun": [
   0,
   0
@@ -24,22 +24,26 @@
   {
    "objekt": "Rovnake",
    "text": "1. Dve rovnaké kolesá – druhé sa točí opačným smerom, rovnako rýchlo.",
-   "zvuk": "rovnake.mp3"
+   "zvuk": "rovnake.mp3",
+   "najviac": 0.92
   },
   {
    "objekt": "MaleVelke",
    "text": "2. Malé točí veľké – veľké je pomalšie, ale silnejšie.",
-   "zvuk": "male_velke.mp3"
+   "zvuk": "male_velke.mp3",
+   "najviac": 0.95
   },
   {
    "objekt": "VelkeMale",
    "text": "3. Veľké točí malé – kým sa veľké otočí raz, malé sa zatočí až 5-krát!",
-   "zvuk": "velke_male.mp3"
+   "zvuk": "velke_male.mp3",
+   "najviac": 0.95
   },
   {
    "objekt": "Retaz",
    "text": "4. Reťaz – kým sa predné koleso otočí raz, zadné koliesko aj koleso bicykla 4-krát. Preto bicykel ide rýchlo.",
-   "zvuk": "retaz.mp3"
+   "zvuk": "retaz.mp3",
+   "najviac": 0.97
   }
  ],
  "krokTlacidlo": "⚙️ Ďalšie kolesá →",
@@ -64,8 +68,8 @@
    1
   ],
   "start": [
-   -0.96,
-   0
+   -1.13,
+   -0.42
   ],
   "okoloOsi": true,
   "stredKroku": {
@@ -108,9 +112,5 @@
   "zoom": 0.3,
   "sila": 0.55,
   "belost": 0.2
- },
- "podstava": {
-  "obrazok": "piesok.jpg",
-  "hlbka": 0.35
  }
 }
