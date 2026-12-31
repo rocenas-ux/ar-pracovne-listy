@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Život na Oravskom hrade</title>
+<!-- Oravský hrad: 5 zastavení s RTG pohľadom a vrecom predmetov. Obsah (texty, miesta) je v zastavenia.js. Lib je spoločná s ostatnými listami. -->
+<style>
+@font-face{font-family:B;src:url(pismo/bricolage-grotesque-latin-800-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:B;src:url(pismo/bricolage-grotesque-latin-ext-800-normal.woff2);unicode-range:U+0100-02FF}
+@font-face{font-family:P;font-weight:500;src:url(pismo/poppins-latin-500-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:P;font-weight:500;src:url(pismo/poppins-latin-ext-500-normal.woff2);unicode-range:U+0100-02FF}
+@font-face{font-family:P;font-weight:600;src:url(pismo/poppins-latin-600-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:P;font-weight:600;src:url(pismo/poppins-latin-ext-600-normal.woff2);unicode-range:U+0100-02FF}
+:root{--n:#0B2146;--o:#FF9800;--a:#0091FF;--z:#48D230;--k:#F4F1EA}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--n);color:var(--n);font:500 17px/1.4 P,"Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+h1,h2{font-family:B,"Trebuchet MS",sans-serif;font-weight:800;letter-spacing:-.035em;line-height:.98;margin:0}
+button{font:600 17px/1.15 P,sans-serif;border:0;border-radius:0;min-height:48px;padding:10px 18px;background:#fff;color:var(--n);cursor:pointer;touch-action:manipulation}
+button.hl{background:var(--o)}button:disabled{opacity:.45}
+[hidden]{display:none!important}
+#ar{position:fixed;inset:0;overflow:hidden}#ar,#ar *{touch-action:none}
+body.stol #ar{background:linear-gradient(#cfe3f3,#F4F1EA 75%)}
+#start{position:fixed;inset:0;z-index:40;background:var(--n);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px max(28px,calc(50vw - 210px))}
+#start h1{font-size:clamp(42px,13vw,64px)}#start h1 em{font-style:normal;color:var(--o)}#start p{margin:0}
+#start .bez{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+#nac{height:8px;background:#ffffff2e}#nac i{display:block;height:100%;width:0;background:var(--z)}
+#chyba{color:#ffd9a0}#verzia{font-size:14px;opacity:.75}
+.lista{position:fixed;top:max(12px,env(safe-area-inset-top));z-index:20;display:flex;gap:8px}
+#vlavo{left:12px}#vpravo{right:12px}
+#vrece{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;background:var(--o)}#vrece svg{width:30px;height:34px}#vrece.skok{animation:skok .5s}@keyframes skok{40%{transform:scale(1.22)}}
+#panel{position:fixed;opacity:.999;z-index:20;left:0;right:0;bottom:0;background:var(--k);padding:16px 18px max(16px,env(safe-area-inset-bottom));max-width:620px;margin:auto}
+#panel h2{font-size:25px;margin-bottom:6px}#panel p{margin:0 0 12px}#panel p:last-child{margin:0}
+#tlac{display:flex;gap:8px;flex-wrap:wrap}#tlac button{flex:1 1 auto}#tlac button:not(.hl){background:var(--n);color:#fff}#tlac.otazka{flex-direction:column}#tlac.otazka button{text-align:left;background:#fff;color:var(--n);box-shadow:inset 0 0 0 2px var(--n)}
+#tlac.otazka button.zle{opacity:.4;text-decoration:line-through}
+#rtg{display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px}#rtg svg,.znak svg{width:30px;height:30px}
+#ovl{position:fixed;left:0;right:0;bottom:200px;z-index:15;pointer-events:none;height:0;max-width:620px;margin:auto}
+#lupa{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}#lupa button{width:52px;height:52px;padding:0;font-size:28px;box-shadow:0 0 0 2px var(--n)}
+#joy{position:absolute;right:12px;bottom:12px;width:112px;height:112px;border-radius:50%;background:#0B2146b8;pointer-events:auto;touch-action:none}
+#joy::before{content:"";position:absolute;inset:9px;background:
+ conic-gradient(from 135deg at 50% 0,#fff 90deg,#0000 0) 50% 0/18px 9px,conic-gradient(from -45deg at 50% 100%,#fff 90deg,#0000 0) 50% 100%/18px 9px,conic-gradient(from 45deg at 0 50%,#fff 90deg,#0000 0) 0 50%/9px 18px,conic-gradient(from 225deg at 100% 50%,#fff 90deg,#0000 0) 100% 50%/9px 18px;background-repeat:no-repeat}
+#joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:var(--o)}
+.bod{position:fixed;left:0;top:0;z-index:10;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:0;border-radius:50%;background:var(--o);font:800 21px/48px B;box-shadow:0 0 0 4px #fff}
+.bod.caka{background:#fff;color:var(--n);box-shadow:0 0 0 3px var(--n);opacity:.75;transform-origin:center}.bod.mam{background:var(--z)}
+#ziara{position:fixed;left:0;top:0;z-index:12;width:104px;height:104px;margin:-52px 0 0 -52px;padding:0;border-radius:50%;background:radial-gradient(#fff0 38%,#FF9800 40% 46%,#ff980000 48%);animation:puls 1.3s infinite}
+@keyframes puls{50%{background-size:100%;filter:brightness(1.35);outline:10px solid #ff980055;outline-offset:-16px;border-radius:50%}}
+.znak{position:fixed;z-index:14;left:12px;top:72px;background:var(--n);color:#fff;font-size:14px;padding:6px 12px 6px 8px;display:flex;gap:8px;align-items:center}
+#hlbka{position:fixed;z-index:14;right:12px;top:72px;background:var(--n);color:#fff;font:800 34px/1 B;padding:8px 14px}#hlbka small{display:block;font:500 13px/1.3 P;letter-spacing:0}
+#vrecko{position:fixed;inset:0;z-index:50;background:var(--n);color:#fff;padding:26px 22px;overflow:auto}#vrecko>div{max-width:560px;margin:auto}#vrecko h2{font-size:42px;margin-bottom:10px}
+#mriezka{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0}
+#mriezka div{background:#ffffff1c;min-height:132px;padding:12px;display:flex;flex-direction:column;justify-content:space-between}#mriezka div.mam{background:var(--o);color:var(--n)}#mriezka b{font:800 40px/1 B}#mriezka svg{width:64px;height:64px}
+#vrecko .rad{display:flex;gap:8px;flex-wrap:wrap}#vrecko .odz{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+#mier{position:fixed;z-index:13;inset:0;display:grid;place-items:center;pointer-events:none}#mier p{background:var(--o);padding:12px 18px;margin:0;font-weight:600;text-align:center;max-width:300px}
+.mindar-ui-overlay{display:none!important}
+@media(orientation:landscape) and (max-height:520px){#panel{left:auto;right:0;width:44vw;margin:0}#ovl{right:44vw;margin:0}#vpravo{right:calc(44vw + 12px)}}
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Život na <em>Oravskom</em> hrade</h1>
+  <p>Nazrite cez múry a nájdite päť predmetov.</p>
+  <div id="nac"><i></i></div>
+  <button id="spusti" class="hl" disabled>Načítavam…</button>
+  <button id="bez" class="bez" disabled>Pokračovať bez kamery</button>
+  <div id="chyba"></div><div id="verzia"></div>
+</div>
+<div id="ar"></div>
+<div id="hra" hidden>
+  <div class="lista" id="vlavo"><button id="vrece" aria-label="Otvoriť vrece"><svg viewBox="0 0 30 34"><path d="M10 9L6 1h18l-4 8c8 5 10 24-5 24S2 14 10 9Z" fill="#0B2146"/><path d="M8 9h14v4H8z" fill="#fff"/></svg><span id="pocet">0/5</span></button></div>
+  <div class="lista" id="vpravo"><button id="poloz">Polož telefón</button></div>
+  <div id="mier" hidden><p>Namierte kameru na obrázok hradu</p></div>
+  <div id="body"></div><button id="ziara" hidden aria-label="Vziať predmet"></button>
+  <div class="znak" id="ilu" hidden></div><div id="hlbka" hidden></div>
+  <div id="ovl"><div id="lupa"><button id="plus" aria-label="Priblížiť">+</button><button id="minus" aria-label="Oddialiť">−</button></div><div id="joy" aria-label="Otáčanie hradu"><i></i></div></div>
+  <div id="panel"><h2 id="nadpis"></h2><p id="text"></p><div id="tlac"></div></div>
+</div>
+<div id="vrecko" hidden><div><h2>Vaše vrece</h2><p id="vtext"></p><div id="mriezka"></div><div class="rad"><button id="vspat" class="hl">Späť na hrad</button><button id="odznova" class="odz">Začať odznova</button></div></div></div>
+<script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/jsm/"}}</script>
+<script type="module" src="hra.js?v=1"></script>
+</body>
+</html>
