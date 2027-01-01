@@ -94,7 +94,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "38";
+const SABLONA = "39";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -1202,7 +1202,8 @@ async function start() {
     }
     if (BP) {
       const tl = $("#volno"); tl.hidden = false; $("#pauza").style.display = "none"; $("#odzaciatku").hidden = !rozpravaneUz;
-      if (kroky.length) { $("#odzaciatku").textContent = "↺"; $("#odzaciatku").setAttribute("aria-label", "Od začiatku"); }   // tri tlačidlá vedľa seba sa musia zmestiť aj na úzky telefón $("#ovladanie").hidden = false;
+      if (kroky.length) { $("#odzaciatku").textContent = "↺"; $("#odzaciatku").setAttribute("aria-label", "Od začiatku"); }   // tri tlačidlá vedľa seba sa musia zmestiť aj na úzky telefón
+      $("#ovladanie").hidden = false;
       const poz = BP.pozadie || (cfg.podklad && cfg.podklad.obrazok);
       if (poz) document.body.style.setProperty("--volnoPozadie", /\.(jpe?g|png|webp)$/i.test(poz) ? `url("${BASE + poz}?v=${V}")` : poz);
       tl.addEventListener("click", () => {
