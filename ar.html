@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "43";
+const SABLONA = "44";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -847,6 +847,43 @@ function videoNaObrazovku(pz, camera, dt) {
   const T = C.kStredu ?? 0.85; _vm.x *= 1 - T; _vm.y *= 1 - T;                // kamera MindAR stojí v počiatku a pozerá na −Z
   sk.position.copy(g.worldToLocal(_vm));
 }
+// Bez predlohy sa telefón nesleduje kamerou, paralaxu videa (cfg.video.pozadie) preto riadi pohybový snímač telefónu. iPhone si naň pýta
+// povolenie, a to len priamo po ťuknutí – preto zapni() patrí do obsluhy kliknutia. Bez snímača alebo povolenia sa scéna jemne kolíše sama.
+const snimacPohybu = (() => {
+  let zapnuty = false, cas = -1e9, kolisanie = 0, podiel = 0; const ox = [0, 0, 0], oy = [0, 0, 0], oz = [0, 0, 0]; let pokoj = null;
+  const sleduj = (e) => {
+    if (e.beta === null || e.gamma === null) return;
+    const u = Math.PI / 180, a = (e.alpha || 0) * u, b = e.beta * u, g = e.gamma * u;
+    const sA = Math.sin(a), cA = Math.cos(a), sB = Math.sin(b), cB = Math.cos(b), sG = Math.sin(g), cG = Math.cos(g);
+    const X = [cA * cG - sA * sB * sG, sA * cG + cA * sB * sG, -cB * sG], Y = [-sA * cB, cA * cB, sB];     // osi telefónu v priestore
+    const o = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * u, c = Math.cos(o), s = Math.sin(o);
+    for (let i = 0; i < 3; i++) { ox[i] = c * X[i] - s * Y[i]; oy[i] = s * X[i] + c * Y[i]; }              // telefón naležato
+    oz[0] = cA * sG + sA * sB * cG; oz[1] = sA * sG - cA * sB * cG; oz[2] = cB * cG;
+    cas = performance.now();
+  };
+  const sk = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  return {
+    zapni() {
+      if (zapnuty || typeof DeviceOrientationEvent === "undefined") return;
+      zapnuty = true;
+      const pocuvaj = () => window.addEventListener("deviceorientation", sleduj);
+      if (typeof DeviceOrientationEvent.requestPermission !== "function") return pocuvaj();
+      DeviceOrientationEvent.requestPermission().then((v) => { if (v === "granted") pocuvaj(); }).catch(() => {});
+    },
+    vynuluj() { pokoj = null; kolisanie = 0; },
+    krok(dt) {                                                 // [vpravo, hore] – odkiaľ sa dieťa pozerá na obrazovku
+      const zivy = performance.now() - cas < 1500; kolisanie += dt;
+      podiel += ((zivy ? 1 : 0) - podiel) * Math.min(1, dt * 3);
+      let x = 0, y = 0;
+      if (cas > 0) {
+        if (!pokoj) pokoj = oz.slice();                         // smer, v ktorom sa telefón drží, sa pomaly prispôsobuje
+        for (let i = 0; i < 3; i++) pokoj[i] += (oz[i] - pokoj[i]) * Math.min(1, dt / 6);
+        x = 1.6 * sk(pokoj, ox); y = 1.6 * sk(pokoj, oy);
+      }
+      return [x * podiel + 0.3 * Math.sin(kolisanie * 0.8) * (1 - podiel), y * podiel + 0.12 * Math.sin(kolisanie * 0.55) * (1 - podiel)];
+    },
+  };
+})();
 // cfg.naklon.stredKroku.najviac = 0.95 – krok sa pri zobrazení zmenší, ak by bol širší než 95 % obrazovky (široká reťaz); potom už veľkosť
 // ostáva, takže priblížením telefónu sa dá pozrieť detail
 function krokNaObrazovku(pz, objekt, camera, dt) {
@@ -1235,6 +1272,7 @@ async function start() {
       tl.addEventListener("click", () => {
         odomkniZvuk(); tl.disabled = true; setTimeout(() => { tl.disabled = false; }, 800);   // kým dobehne posledná snímka kamery
         const pz = polozky[0], g = pz.kotva.group;
+        if (!volno && cfg.video && cfg.video.pozadie) { snimacPohybu.zapni(); snimacPohybu.vynuluj(); }
         zoomNa100();
         for (const nn of [volnyNaklon, naklon]) if (nn) { nn.ciel = nn.hodnota = nn.zac[0]; nn.cielY = nn.hodnotaY = nn.zac[1]; }
         uhol = 0; extra = 0;                                    // po návrate model znova sedí na liste
@@ -1383,7 +1421,8 @@ async function start() {
           if (cfg.video.naObrazovku) videoNaObrazovku(pz, camera, dt);
           pz.videoSkup.up.copy(hore).applyQuaternion(qa);
           pz.videoSkup.lookAt(kam);
-          if (pz.videoSkup.userData.paralaxa) {
+          if (pz.videoSkup.userData.paralaxa && volno) pz.videoSkup.userData.paralaxa(...snimacPohybu.krok(dt), dt);
+          else if (pz.videoSkup.userData.paralaxa) {
             pz.kotva.group.worldToLocal(kam); const dl = kam.length() || 1, sx = kam.x / dl, sy = kam.y / dl;   // odkiaľ sa telefón pozerá
             kam.setFromMatrixPosition(pz.kotva.group.matrixWorld).project(camera);                              // a ako je natočený
             pz.videoSkup.userData.paralaxa(sx - 0.3 * kam.x, sy - 0.3 * kam.y, dt);
