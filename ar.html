@@ -148,7 +148,7 @@ document.title = cfg.nazov || "AR pracovný list";
 // nadpis úvodu: oranžová je časť cfg.zvyraznit, inak text pred pomlčkou, inak posledné slovo
 {
   const n = cfg.nazov || "Rozšírená realita", c = n.split(" – "), z = cfg.zvyraznit && n.includes(cfg.zvyraznit) ? cfg.zvyraznit : c.length > 1 ? c[0] : n.split(" ").pop();
-  const spoj = (s) => s.replace(/(^| )(\S{1,2}) /g, "$1$2\u00a0").replace(/ (?=[A-Z–]( |$))/g, "\u00a0");   // krátke slová a pomlčka neostanú na okraji riadka samé
+  const spoj = (s) => s.replace(/(^| )([^ –]{1,2}) /g, "$1$2\u00a0").replace(/ (?=[A-Z–]( |$))/g, "\u00a0");   // krátke slová a pomlčka neostanú na okraji riadka samé
   const i = n.lastIndexOf(z), em = document.createElement("em"); em.textContent = spoj(z);
   $("#titul").replaceChildren(spoj(n.slice(0, i)), em, spoj(n.slice(i + z.length)));
   $("#titul").classList.toggle("dlhy", n.length > 24 || n.split(" ").some((s) => s.length > 11));
