@@ -1,6 +1,6 @@
 {
  "nazov": "Môj motýľ",
- "verzia": "9",
+ "verzia": "10",
  "uvod": "Vyfarbi krídla svojho motýľa. Potom naň namier telefón – vyletí z papiera!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -32,7 +32,7 @@
  "kroky": [
   {
    "objekt": "Vajicka",
-   "text": "1. Vajíčka – motýlia samička ich nakladie na list.",
+   "text": "1. Vajíčko – motýlia samička ho nakladie na list. Vylezie z neho malá húsenička.",
    "zvuk": "vajicka.mp3"
   },
   {
@@ -42,7 +42,7 @@
   },
   {
    "objekt": "Kukla",
-   "text": "3. Kukla – v nej sa húsenica premieňa.",
+   "text": "3. Kukla – v nej sa húsenica premieňa. Počkaj, kým sa tvoj motýľ vyliahne!",
    "zvuk": "kukla.mp3"
   },
   {
@@ -51,6 +51,7 @@
    "zvuk": "motyl_rec.mp3"
   }
  ],
+ "krokOdZaciatku": true,
  "krokTlacidlo": "🦋 Životný cyklus →",
  "texty": {
   "hlaska": "Namier kameru na svojho motýľa",
