@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "42";
+const SABLONA = "43";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -565,7 +565,7 @@ function pridajPodstavu(uzol, objekt, klipy, celok) {
 // ---------------- naklonenie potiahnutím prsta vo všetkých smeroch (jedným prstom; ťuknutie, tlačidlá ani dva prsty ho nespúšťajú) ----------------
 // cfg.stredOtacania = { krok: "Motyl", uzol: "Pichliac" } – v danom kroku je stredom otáčania počiatok uzla (napr. hlavička kvetu);
 // samotný uzol stojí na mieste a prstom sa otáča iba zvyšok (motýľ okolo kvetu)
-const _pP = new THREE.Vector3(), _pR = new THREE.Vector3(), _pQ = new THREE.Quaternion(), _pK = new THREE.Quaternion();
+const _pA = new THREE.Vector3(), _pP = new THREE.Vector3(), _pR = new THREE.Vector3(), _pQ = new THREE.Quaternion(), _pK = new THREE.Quaternion();
 function pripravPevny(pz, model) {
   const C = cfg.stredOtacania, o = C && model.getObjectByName(C.uzol); if (!o) return;
   pz.pevny = { o, q0: o.quaternion.clone(), krok: C.krok && model.getObjectByName(C.krok) };
@@ -1082,7 +1082,7 @@ async function start() {
     nacitanie.koniec(); ukonciNacitavanie();
     setTimeout(() => { $("#start").style.display = "none"; }, 300);      // nech je na chvíľu vidno 100 %
     const hint = $("#hint"); hint.hidden = false; hint.textContent = T.hlaska;
-    const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045, cfg.naklon.start || [0, 0], cfg.naklon.smer || [1, 1]) : null;
+    const naklon = cfg.naklon && cfg.typ !== "2d" ? pripojNaklon(cfg.naklon.max ?? 1.3, cfg.naklon.citlivost ?? 0.0045, cfg.naklon.start || [0, 0], cfg.naklon.smer || [1, 1], cfg.naklon.akoVolne ? 1e4 : undefined) : null;
     window.__naklon = naklon;
     // kroky (napr. životný cyklus): v modeli je viac objektov, zobrazuje sa vždy jeden; tlačidlom ďalší
     const kroky = (cfg.kroky || []).filter((k) => obsah.gltf && obsah.gltf.scene.getObjectByName(k.objekt));
@@ -1404,7 +1404,15 @@ async function start() {
           const a = isNaN(pevnyUhol) ? uhol * e : pevnyUhol;
           const nk = naklon ? naklon.hodnota : 0, nky = naklon ? naklon.hodnotaY : 0;
           // cfg.naklon.okoloOsi: vodorovný ťah točí objekt okolo jeho vlastnej zvislej osi (napr. vozík v bočnom pohľade)
-          if (volno && volnyNaklon) pz.telo.rotation.set(volnyNaklon.hodnota, 0, a + volnyNaklon.hodnotaY); else if (AU) pz.telo.rotation.set(nk, isNaN(pevnyUhol) ? auUhol + nky : a, 0); else if (os === "vodorovna") pz.telo.rotation.set(nk, a, -nky); else if (cfg.naklon && cfg.naklon.okoloOsi) pz.telo.rotation.set(nk, 0, a + nky); else pz.telo.rotation.set(nk, nky, a);
+          // cfg.naklon.akoVolne: nad papierom rovnaké ovládanie ako „Bez predlohy“ – vodorovný ťah točí dookola, zvislý preklápa dopredu/dozadu
+          // z pohľadu dieťaťa (nie podľa papiera), nech sa na list pozerá z ktorejkoľvek strany
+          if (cfg.naklon && cfg.naklon.akoVolne && !volno) {
+            if (naklon.tahany() || pz.osPohladu === undefined) {
+              const me = pz.kotva.group.matrixWorld.elements, c = Math.atan2(me[4], me[0]), o = pz.osPohladu ?? c;
+              pz.osPohladu = Math.abs(nk) < 0.05 ? c : o + Math.atan2(Math.sin(c - o), Math.cos(c - o)) * Math.min(1, dt * 8);
+            }
+            pz.telo.quaternion.setFromAxisAngle(_pA.set(Math.cos(pz.osPohladu), Math.sin(pz.osPohladu), 0), nk).multiply(_pK.setFromAxisAngle(_pA.set(0, 0, 1), a + nky));
+          } else if (volno && volnyNaklon) pz.telo.rotation.set(volnyNaklon.hodnota, 0, a + volnyNaklon.hodnotaY); else if (AU) pz.telo.rotation.set(nk, isNaN(pevnyUhol) ? auUhol + nky : a, 0); else if (os === "vodorovna") pz.telo.rotation.set(nk, a, -nky); else if (cfg.naklon && cfg.naklon.okoloOsi) pz.telo.rotation.set(nk, 0, a + nky); else pz.telo.rotation.set(nk, nky, a);
           if (pz.pevny) drzPevny(pz);
           if (pz.vykrutUzol && !volno) drzNadZemou(pz);              // krídlo pri výkrute (aj pri zväčšení) nezajde pod papier
         }
