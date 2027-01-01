@@ -94,7 +94,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "37";
+const SABLONA = "39";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -332,7 +332,7 @@ function pripravSnimanie(renderer, video, kresba, preGltf) {
   const kam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const uv = mriezka.attributes.uv, p = new THREE.Vector3();
   const POTREBNE = kresba.snimky || 12, POKOJ_PX = kresba.pokojPx || 1.0, POKOJ_N = kresba.pokojSnimok || 10;
-  let predRohy = null, pokojnych = 0, pocet = 0;
+  let predRohy = null, pokojnych = 0, pocet = 0, bolaKresba = false;
   const prev0 = renderer.getRenderTarget();
   renderer.setRenderTarget(rtVysledok); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.setClearColor(0x000000, 0);
   renderer.setRenderTarget(prev0);
@@ -367,11 +367,24 @@ function pripravSnimanie(renderer, video, kresba, preGltf) {
     matMix.uniforms.alfa.value = 1 / (pocet + 1);
     renderer.autoClear = false; renderer.setRenderTarget(rtVysledok); renderer.render(scenaMix, kam);
     renderer.autoClear = ac; renderer.setRenderTarget(prev);
-    pocet++;
+    pocet++; bolaKresba = true;
     return Math.min(1, pocet / POTREBNE);
   }
   function znova() { pocet = 0; pokojnych = 0; predRohy = null; }
-  return { textura: rtVysledok.texture, krok, znova };
+  // režim bez predlohy: kým sa detská kresba nenačítala, model má nevyfarbenú predlohu (výrez z marker.png)
+  let maPredlohu = false;
+  function predloha(url) {
+    if (maPredlohu || bolaKresba) return; maPredlohu = true;
+    new THREE.TextureLoader().load(url, (t) => {
+      if (bolaKresba || pocet) return;
+      const pos = mriezka.attributes.position, pomer = t.image.width / t.image.height;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + sx + pos.getX(i) * hw, 0.5 + (sy + pos.getY(i) * hh) * pomer);
+      uv.needsUpdate = true; mat.uniforms.map.value = t;
+      const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rtVysledok); renderer.render(scena, kam); renderer.setRenderTarget(prev);
+      mat.uniforms.map.value = vt; t.dispose();
+    }, undefined, () => { maPredlohu = false; });
+  }
+  return { textura: rtVysledok.texture, krok, znova, predloha };
 }
 
 // ---------------- lietadlo nad zemou: najnižší bod objektu výkrutu musí ostať nad papierom ----------------
@@ -1060,12 +1073,13 @@ async function start() {
       if (kroky.length && buf["krok" + (cfg.kroky || []).indexOf(kroky[krok])]) hrajRozpravanie("krok" + (cfg.kroky || []).indexOf(kroky[krok]));
       else hrajRozpravanie();
     }
+    let volno = false;                                          // model bez predlohy (cfg.bezPredlohy)
     function ukazKrok() {
       kroky.forEach((k, i) => polozky.forEach((pz) => {
         const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok;
         const st = pz.stojan.userData.stredy; if (st && i === krok && st[k.objekt]) { const u = pz.stojan.userData; u.otocka.position.copy(st[k.objekt]); u.cas = 0; u.ciel = 0; u.novy = true; }
       }));
-      if (kroky.length && viditelnych && hotovo && rezim === "model") hint.textContent = kroky[krok].text;
+      if (kroky.length && viditelnych && (hotovo || volno) && rezim === "model") hint.textContent = kroky[krok].text;
     }
     if (kroky.length) {
       $("#krok").hidden = false; document.body.classList.add("maKroky");
@@ -1077,7 +1091,6 @@ async function start() {
         ukazKrok(); if (viditelnych) hrajKrok(); else if (video) { zastavRozpravanie(); rozpravaneUz = false; }
       });
     }
-    let volno = false;                                          // model bez predlohy (cfg.bezPredlohy)
     let viditelnych = 0, odNajdenia = 0, hotovo = !snimanie || !!naTl, aktivna = null, kresbaStav = "vyp";
     function prepniKresbu(zap) {
       const mapa = zap ? kresbaMat : povodnyMat;
@@ -1088,6 +1101,11 @@ async function start() {
       const tl = $("#kresbaPrep"); tl.hidden = false; tl.textContent = naTl.tlacidlo || "🎨 Moje farby";
       tl.addEventListener("click", () => {
         odomkniZvuk();
+        if (volno) {                                            // bez predlohy sa nesníma, len prepína už načítaná kresba
+          const zap = kresbaStav !== "zap"; kresbaStav = zap ? "zap" : "vyp"; prepniKresbu(zap);
+          tl.textContent = zap ? naTl.spat || "🦋 Skutočné farby" : naTl.tlacidlo || "🎨 Moje farby";
+          return;
+        }
         if (kresbaStav === "vyp") {
           kresbaStav = "snima"; hotovo = false; snimanie.znova();
           const ki = kroky.findIndex((k) => k.objekt === (naTl.krok || "Motyl"));
@@ -1114,7 +1132,7 @@ async function start() {
         if (r === "model") { krok = Math.max(0, cfg.krokStart ?? 0); if (naklon) { naklon.ciel = naklon.hodnota = naklon.zac[0]; naklon.cielY = naklon.hodnotaY = naklon.zac[1]; } }
         else { video.currentTime = 0; if (viditelnych) hrajRozpravanie(); else { zastavRozpravanie(); rozpravaneUz = false; } }   // návrat: video aj s úvodným komentárom
         $("#videoPrep").hidden = r === "video";
-        podklady.forEach((m) => { m.visible = r === "model"; });
+        podklady.forEach((m) => { m.visible = r === "model" && !volno; });
       }
       if (usporne) {
         pozadieVideo = r === "video" ? cfg.video.pozadieHlasitost ?? null : null;
@@ -1122,7 +1140,8 @@ async function start() {
         if (r === "video") { if (!komentarPriVideu) zastavRozpravanie(); if (viditelnych) video.play().catch(() => {}); } else video.pause();
         if (pozadieGain) pozadieGain.gain.setTargetAtTime(hovori ? Z.pozadiePocasReci ?? 0.12 : hlPozadia(), actx.currentTime, 0.3);
         if (r === "model" && viditelnych && !dohovorene && !hovori && !bezReci) hrajRozpravanie();
-        $("#ovladanie").hidden = (r === "video" && !komentarPriVideu) || !rozpravaneUz;
+        const skry = (r === "video" && !komentarPriVideu) || !rozpravaneUz;
+        if (cfg.bezPredlohy) $("#odzaciatku").hidden = skry; else $("#ovladanie").hidden = skry;   // tlačidlo Bez predlohy ostáva vidno stále
       }
       if (cfg.naklon && cfg.naklon.najviac) polozky.forEach((pz) => { const u = pz.stojan.userData; u.cas = 0; u.ciel = 0; u.novy = true; });
       if (video && cfg.video.zoomNa100) zoomNa100();             // cfg.video.zoomNa100: true – pri prepnutí video/3D sa zväčšenie vráti na 100 %
@@ -1164,13 +1183,16 @@ async function start() {
     });
     // cfg.bezPredlohy = { rozpatie: 10, naklon: 55, sirka: 0.74, vyska: -0.12, hlaska: "…" } – tlačidlo „Bez predlohy“ namiesto Pauzy:
     // model lieta na celej obrazovke aj bez mierenia na list, otáča sa prstom. Hľadanie listu sa vypne (šetrí batériu), druhým ťuknutím sa zapne.
+    // Listy bez "rozpatie": model sa ukáže rovnako ako nad papierom (kroky, úvodné video, naklon), len papier "drží" pred telefónom stránka;
+    //   sirka = šírka markera k šírke obrazovky, otacanie = ako rýchlo sa model sám otáča (rad/s), pozadie = obrázok z priečinka listu alebo farba/prechod CSS
     // rozpatie = šírka modelu v jeho jednotkách, sirka = akú časť obrazovky zaberie, naklon = pohľad zboku v stupňoch, vyska = posun stredu
-    const BP = cfg.bezPredlohy, volnyNaklon = BP ? pripojNaklon(1e4, 0.009, [0, 0], [-1, 1]) : null;
+    const BP = cfg.bezPredlohy, vlastny = !!BP && (!!BP.rozpatie || !cfg.naklon || !(cfg.naklon.okoloOsi || cfg.naklon.auto || cfg.osOtacania === "vodorovna"));
+    const volnyNaklon = vlastny ? pripojNaklon(1e4, 0.009, [0, 0], [-1, 1]) : null;
     let volnoCas = 9, volnoV = 1, volnoBolo = false;
     const vmT = new THREE.Vector3(), vmQ = new THREE.Quaternion(), vmS = new THREE.Vector3(), vmX = new THREE.Vector3(1, 0, 0);
     function umiestniVolne() {
       const D = 2000, H = 2 * D * Math.tan(camera.fov * Math.PI / 360), W = H * camera.aspect;
-      const s = (BP.sirka ?? 0.74) * Math.min(W, H * 0.62) / ((BP.rozpatie ?? 10) * (cfg.mierka || 0.05));
+      const s = (BP.sirka ?? 0.74) * Math.min(W, H * 0.62) / (BP.rozpatie ? BP.rozpatie * (cfg.mierka || 0.05) : 1);
       // pri loopingu sa pohľad posúva za modelom, aby neodletel mimo obrazovky (ani po pretočení prstom)
       const y0 = (BP.vyska ?? -0.12) * H, uz = polozky[0].vykrutUzol; let dx = 0, dy = 0;
       if (uz && volnoBolo) { dx = uz.matrixWorld.elements[12] - vmT.x; dy = uz.matrixWorld.elements[13] - vmT.y; }
@@ -1179,24 +1201,32 @@ async function start() {
       const g = polozky[0].kotva.group; g.matrix.compose(vmT, vmQ, vmS); g.visible = true;
     }
     if (BP) {
-      const tl = $("#volno"); tl.hidden = false; $("#pauza").style.display = "none"; $("#odzaciatku").hidden = !rozpravaneUz; $("#ovladanie").hidden = false;
-      if (cfg.podklad) document.body.style.setProperty("--volnoPozadie", `url("${BASE + cfg.podklad.obrazok}?v=${V}")`);
+      const tl = $("#volno"); tl.hidden = false; $("#pauza").style.display = "none"; $("#odzaciatku").hidden = !rozpravaneUz;
+      if (kroky.length) { $("#odzaciatku").textContent = "↺"; $("#odzaciatku").setAttribute("aria-label", "Od začiatku"); }   // tri tlačidlá vedľa seba sa musia zmestiť aj na úzky telefón
+      $("#ovladanie").hidden = false;
+      const poz = BP.pozadie || (cfg.podklad && cfg.podklad.obrazok);
+      if (poz) document.body.style.setProperty("--volnoPozadie", /\.(jpe?g|png|webp)$/i.test(poz) ? `url("${BASE + poz}?v=${V}")` : poz);
       tl.addEventListener("click", () => {
         odomkniZvuk(); tl.disabled = true; setTimeout(() => { tl.disabled = false; }, 800);   // kým dobehne posledná snímka kamery
         const pz = polozky[0], g = pz.kotva.group;
         zoomNa100();
-        for (const k of ["ciel", "hodnota", "cielY", "hodnotaY"]) volnyNaklon[k] = 0;
+        for (const nn of [volnyNaklon, naklon]) if (nn) { nn.ciel = nn.hodnota = nn.zac[0]; nn.cielY = nn.hodnotaY = nn.zac[1]; }
+        uhol = 0; extra = 0;                                    // po návrate model znova sedí na liste
+        polozky.forEach((q) => { const u = q.stojan.userData; u.cas = 0; u.ciel = 0; u.novy = true; if (q.videoSkup) q.videoSkup.userData.mierka = 0; });
+        if (naTl && kresbaStav === "snima") { kresbaStav = "vyp"; hotovo = true; $("#kresbaPrep").textContent = naTl.tlacidlo || "🎨 Moje farby"; }
         if (!volno) {
           mindar.controller.stopProcessVideo();
           polozky.forEach((q) => { q.kotva.visible = false; q.kotva.group.visible = false; });
           pz.kotva.onTargetLost(); viditelnych = 0; pz.kotva.onTargetFound();                // rovnaký začiatok ako pri nájdení listu (let, komentár, hudba)
           volno = true; volnoBolo = false; g.matrix = new THREE.Matrix4(); umiestniVolne();
-          hint.textContent = BP.hlaska || "Otáčaj model prstom.";
+          if (snimanie && !naTl) snimanie.predloha(BASE + "marker.png?v=" + V);
+          hint.textContent = rezim === "video" ? T.najdene : snimanie && !naTl && !hotovo && BP.hlaskaBezKresby ? BP.hlaskaBezKresby : BP.hlaska || "Otáčaj model prstom.";
         } else {
           volno = false; pz.kotva.visible = false; g.visible = false; viditelnych = 1; pz.kotva.onTargetLost();
           mindar.controller.processVideo(mindar.video);
         }
-        podklady.forEach((m) => { m.visible = !volno; });
+        podklady.forEach((m) => { m.visible = !volno && !(video && kroky.length && rezim === "video"); });
+        if (naTl) $("#kresbaPrep").hidden = volno && kresbaStav !== "zap"; else if (snimanie) $("#znovaKresba").hidden = volno || !hotovo;
         document.body.classList.toggle("volno", volno);
         tl.textContent = volno ? "📄 S predlohou" : "✋ Bez predlohy";
       });
@@ -1253,7 +1283,7 @@ async function start() {
     renderer.setAnimationLoop(() => {
       const dt = Math.min(hodiny.getDelta(), 0.1), t = hodiny.elapsedTime;
       if (viditelnych) odNajdenia += dt;
-      if (snimanie && aktivna && (!naTl || kresbaStav === "snima")) {
+      if (snimanie && aktivna && !volno && (!naTl || kresbaStav === "snima")) {
         const st = snimanie.krok(aktivna.kotva.group, camera, $("#ar"));
         if (st < 1) hint.textContent = st === 0 ? T.kresbaCakaj : `Načítavam tvoju kresbu… ${Math.round(st * 100)} %`;
         else if (naTl) { kresbaStav = "zap"; hotovo = true; prepniKresbu(true); hint.textContent = T.kresbaHotovo; $("#kresbaPrep").textContent = naTl.spat || "🦋 Skutočné farby"; }
@@ -1261,10 +1291,10 @@ async function start() {
       }
       const e = cfg.vzlet ? 1 - Math.pow(1 - Math.min(1, odNajdenia / 1.2), 3) : 1;
       if (volno) {                                              // pri otáčaní prstom sa samo netočí, potom sa plynulo rozbehne
-        volnoCas = volnyNaklon.tahany() ? 0 : volnoCas + dt; volnoV += ((volnoCas > 2.5 ? 1 : 0) - volnoV) * Math.min(1, dt * (volnoCas > 2.5 ? 1.5 : 12));
-        volnyNaklon.krok(dt); umiestniVolne();
+        volnoCas = (volnyNaklon || naklon).tahany() ? 0 : volnoCas + dt; volnoV += ((volnoCas > 2.5 ? 1 : 0) - volnoV) * Math.min(1, dt * (volnoCas > 2.5 ? 1.5 : 12));
+        if (volnyNaklon) volnyNaklon.krok(dt); umiestniVolne();
       }
-      uhol += dt * ((cfg.otacanie ?? 0.5) + extra) * (volno ? volnoV : 1);
+      uhol += dt * ((volno && BP.otacanie !== undefined ? BP.otacanie : cfg.otacanie ?? 0.5) + extra) * (volno ? volnoV : 1);
       extra *= Math.pow(0.35, dt);
       if (vykrut) { vykrut.cas += dt; if (vykrut.cas >= (cfg.vykrut.trvanie ?? 1.5) + 0.05) vykrut = null; }
       if (Z.pohyb) {
@@ -1348,11 +1378,11 @@ async function start() {
           const a = isNaN(pevnyUhol) ? uhol * e : pevnyUhol;
           const nk = naklon ? naklon.hodnota : 0, nky = naklon ? naklon.hodnotaY : 0;
           // cfg.naklon.okoloOsi: vodorovný ťah točí objekt okolo jeho vlastnej zvislej osi (napr. vozík v bočnom pohľade)
-          if (volno) pz.telo.rotation.set(volnyNaklon.hodnota, 0, a + volnyNaklon.hodnotaY); else if (AU) pz.telo.rotation.set(nk, isNaN(pevnyUhol) ? auUhol + nky : a, 0); else if (os === "vodorovna") pz.telo.rotation.set(nk, a, -nky); else if (cfg.naklon && cfg.naklon.okoloOsi) pz.telo.rotation.set(nk, 0, a + nky); else pz.telo.rotation.set(nk, nky, a);
+          if (volno && volnyNaklon) pz.telo.rotation.set(volnyNaklon.hodnota, 0, a + volnyNaklon.hodnotaY); else if (AU) pz.telo.rotation.set(nk, isNaN(pevnyUhol) ? auUhol + nky : a, 0); else if (os === "vodorovna") pz.telo.rotation.set(nk, a, -nky); else if (cfg.naklon && cfg.naklon.okoloOsi) pz.telo.rotation.set(nk, 0, a + nky); else pz.telo.rotation.set(nk, nky, a);
           if (pz.vykrutUzol && !volno) drzNadZemou(pz);              // krídlo pri výkrute (aj pri zväčšení) nezajde pod papier
         }
       }
-      if (rozmazanie && rezim === "model" && viditelnych) rozmazanie.krok(dt);
+      if (rozmazanie && !volno && rezim === "model" && viditelnych) rozmazanie.krok(dt);
       renderer.render(scene, camera);
     });
   } catch (err) {

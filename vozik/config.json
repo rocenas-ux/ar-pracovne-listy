@@ -1,6 +1,6 @@
 {
  "nazov": "Vozík z Nižnej Myšle",
- "verzia": "6",
+ "verzia": "7",
  "uvod": "Namier telefón na obrázok osady z doby bronzovej a pozri, kto ti ukáže svoju hračku!",
  "paticka": "Objav vEDU",
  "farby": {
@@ -67,5 +67,6 @@
   "pozadiePocasReci": 0.12,
   "pozadieStale": true
  },
- "stred": true
+ "stred": true,
+  "bezPredlohy": {"naklon": 15, "sirka": 0.9, "vyska": 0, "otacanie": 0.35, "pozadie": "radial-gradient(circle at 50% 45%,#efe3cc,#b99a72)", "hlaska": "Potiahni prstom a otáčaj vozíkom na všetky strany."}
 }

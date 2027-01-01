@@ -1,6 +1,6 @@
 {
  "nazov": "Môj motýľ",
- "verzia": "8",
+ "verzia": "9",
  "uvod": "Vyfarbi krídla svojho motýľa. Potom naň namier telefón – vyletí z papiera!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -67,5 +67,6 @@
  },
  "podklad": {
   "obrazok": "podklad.jpg"
- }
+ },
+  "bezPredlohy": {"naklon": 40, "sirka": 1.15, "vyska": -0.03, "otacanie": 0.25, "hlaska": "Potiahni prstom a otáčaj motýľom.", "hlaskaBezKresby": "Potiahni prstom a otáčaj motýľom. Keď namieriš na list, dostane tvoje farby."}
 }

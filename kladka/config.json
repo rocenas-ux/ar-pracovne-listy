@@ -1,6 +1,6 @@
 {
  "nazov": "Kladka",
- "verzia": "11",
+ "verzia": "12",
  "uvod": "Vyfarbi obrázok. Potom naň namier telefón a pozri, ako kladka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -128,5 +128,6 @@
   "zoom": 0.3,
   "sila": 0.55,
   "belost": 0.2
- }
+ },
+  "bezPredlohy": {"naklon": 0, "sirka": 0.9, "vyska": 0.02, "pozadie": "linear-gradient(#bfe0f7 0%,#eaf4fb 55%,#e9dfc8 100%)", "hlaska": "Potiahni prstom a pozri si kladku zo všetkých strán."}
 }
