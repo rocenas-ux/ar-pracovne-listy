@@ -72,11 +72,11 @@
  },
  "krokStart": 0,
  "rozmazanie": {
-  "sirka": 1.448,
-  "vyska": 2.048,
+  "sirka": 1.377,
+  "vyska": 1.948,
   "stred": [
    0,
-   -0.224
+   -0.096
   ],
   "zoom": 0.3,
   "sila": 0.55,
