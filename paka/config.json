@@ -1,6 +1,6 @@
 {
  "nazov": "Páka",
- "verzia": "2",
+ "verzia": "3",
  "uvod": "Vyfarbi obrázky. Potom na ne namier telefón a pozri, ako páka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -36,7 +36,8 @@
   {
    "objekt": "DlheRameno",
    "text": "3. Opora blízko debny – stačí štvrtina sily, ale ruky prejdú štyrikrát dlhšiu dráhu.",
-   "najviac": 0.98
+   "najviac": 0.98,
+   "bezKomentara": true
   },
   {
    "objekt": "Furik",
@@ -48,10 +49,11 @@
  "krokTlacidlo": "⚖️ Ďalšia páka →",
  "texty": {
   "hlaska": "Namier kameru na obrázok s pákami",
-  "najdene": "Skús to najprv bez páky! Potom ťukni na Ďalšia páka."
+  "najdene": "Pozri, ako pračlovek zdvihol balvan! Potom ťukni na Ďalšia páka."
  },
  "kameraHD": false,
  "zvuky": {
+  "rozpravanie": "uvod.mp3",
   "pohyb": {
    "zvuk": "vrzganie.mp3",
    "kroky": [
@@ -113,5 +115,48 @@
   "vyska": 0.02,
   "pozadie": "linear-gradient(#bfe0f7 0%,#eaf4fb 55%,#e9dfc8 100%)",
   "hlaska": "Potiahni prstom a pozri si páku zo všetkých strán."
+ },
+ "video": {
+  "subor": "video.mp4",
+  "zvuk": "pravek.mp3",
+  "hlasitost": 0.9,
+  "hlasitostPocasReci": 0.35,
+  "alfa": [
+   0.66667,
+   0.33333
+  ],
+  "sirka": 0.56,
+  "pomer": 1.7778,
+  "zdvih": -0.028,
+  "pozadie": {
+   "obrazok": "pozadie.jpg",
+   "sirka": 0.56,
+   "vyska": 1.176,
+   "stredObr": [
+    0.5,
+    0.5
+   ],
+   "vyrez": [
+    0.78,
+    0.92
+   ],
+   "posun": [
+    0.35,
+    0.15
+   ],
+   "okraj": 0.03,
+   "posunPostavy": 0,
+   "zem": [
+    0.27,
+    0.55
+   ]
+  },
+  "stred": [
+   0,
+   0
+  ],
+  "rozpravanie": true,
+  "spat": "🎬 Späť na video",
+  "naObrazovku": 1.0
  }
 }

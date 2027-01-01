@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "43";
+const SABLONA = "45";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -749,7 +749,8 @@ function pripravVideo() {
 // cfg.video.alfa = [podiel farby, podiel masky] – pozadie je odstránené vopred: hore v snímke je farba (vynásobená maskou), dole maska
 //   (jemné vlasy, iskry aj dym; mobil nemusí nič počítať). cfg.video.zvuk – zvuk videa v samostatnom mp3.
 // cfg.video.pozadie = { obrazok, sirka, vyska, stredObr, vyrez, posun, okraj } – rozmazaná fotka za videom; pri pohybe telefónu sa posúva
-//   opačne ako postava (paralaxa), takže scéna pôsobí priestorovo
+//   opačne ako postava (paralaxa), takže scéna pôsobí priestorovo. Voliteľné zem = [v0, v1] (výška v ploche fotky, 0 dole):
+//   pod v0 (pod nohami) sa fotka nehýbe, po v1 pohyb plynulo rastie – postava sa po zemi nekĺže
 function videoAlfa(video) {
   const C = cfg.video, tex = new THREE.VideoTexture(video); tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false;
   const mat = new THREE.ShaderMaterial({
@@ -775,16 +776,17 @@ function videoAlfa(video) {
     const vyrez = new THREE.Vector2(...(P.vyrez || [0.6, 0.84])), stred = new THREE.Vector2(...(P.stredObr || [0.5, 0.5]));
     const pm = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { map: { value: t }, vyrez: { value: vyrez }, stred: { value: stred.clone() }, vel: { value: new THREE.Vector2(P.sirka, P.vyska) }, okraj: { value: P.okraj ?? 0.07 } },
+      uniforms: { map: { value: t }, vyrez: { value: vyrez }, stred: { value: stred.clone() }, vel: { value: new THREE.Vector2(P.sirka, P.vyska) }, okraj: { value: P.okraj ?? 0.07 },
+                  pokoj: { value: stred.clone() }, zem: { value: new THREE.Vector2(...(P.zem || [-2, -1])) } },
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D map; uniform vec2 vyrez, stred, vel; uniform float okraj; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D map; uniform vec2 vyrez, stred, vel, pokoj, zem; uniform float okraj; varying vec2 vUv;
         void main(){
           float r = 0.12; vec2 q = abs(vUv - 0.5) * vel - (vel * 0.5 - r);
           float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
           float a = 1.0 - smoothstep(-okraj, 0.0, d);
           if (a < 0.01) discard;
           vec2 s = vUv - 0.5;
-          gl_FragColor = vec4(texture2D(map, stred + s * vyrez).rgb * (1.0 - 0.7 * dot(s, s)), a);
+          gl_FragColor = vec4(texture2D(map, mix(pokoj, stred, smoothstep(zem.x, zem.y, vUv.y)) + s * vyrez).rgb * (1.0 - 0.7 * dot(s, s)), a);
         }`,
     });
     const poz = new THREE.Mesh(new THREE.PlaneGeometry(P.sirka, P.vyska), pm); poz.renderOrder = 2; sk.add(poz);
@@ -1091,6 +1093,7 @@ async function start() {
     if (!isNaN(krokTest)) krok = krokTest;
     let rezim = video ? "video" : "model";                      // čo práve vidno: úvodné video alebo 3D model
     function hrajKrok() {   // komentár k aktuálnemu kroku (ak je), inak úvodné rozprávanie
+      if (kroky[krok] && kroky[krok].bezKomentara) { zastavRozpravanie(); rozpravaneUz = true; posledny = "krok" + cfg.kroky.indexOf(kroky[krok]); return; }   // kroky[].bezKomentara: true – krok je ticho
       if (kroky.length && buf["krok" + (cfg.kroky || []).indexOf(kroky[krok])]) hrajRozpravanie("krok" + (cfg.kroky || []).indexOf(kroky[krok]));
       else hrajRozpravanie();
     }
