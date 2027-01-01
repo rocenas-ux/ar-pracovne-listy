@@ -1,0 +1,114 @@
+{
+ "nazov": "Páka",
+ "verzia": "1",
+ "uvod": "Vyfarbi obrázky. Potom na ne namier telefón a pozri, ako páka pomáha zdvihnúť ťažkú debnu!",
+ "paticka": "Objav v EDU",
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
+ "typ": "3d",
+ "model": "model.glb",
+ "mierka": 0.2,
+ "posun": [
+  0,
+  0
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0,
+ "vzlet": false,
+ "vznasanie": 0.15,
+ "kmitanie": 0,
+ "kroky": [
+  {
+   "objekt": "BezPaky",
+   "text": "1. Bez páky – debnu zdvihneš len trošku a ide to veľmi ťažko.",
+   "najviac": 0.92
+  },
+  {
+   "objekt": "KratkeRameno",
+   "text": "2. Opora ďalej od debny – stačí polovica sily, ale ruky prejdú dvakrát dlhšiu cestu.",
+   "najviac": 0.98
+  },
+  {
+   "objekt": "DlheRameno",
+   "text": "3. Opora blízko debny – stačí štvrtina sily, ale ruky prejdú štyrikrát dlhšiu cestu.",
+   "najviac": 0.98
+  },
+  {
+   "objekt": "Furik",
+   "text": "4. Fúrik – aj to je páka. Oporu má v kolese.",
+   "najviac": 0.98
+  }
+ ],
+ "krokTlacidlo": "⚖️ Ďalšia páka →",
+ "texty": {
+  "hlaska": "Namier kameru na obrázok s pákami",
+  "najdene": "Skús to najprv bez páky! Potom ťukni na Ďalšia páka."
+ },
+ "kameraHD": false,
+ "zvuky": {
+  "pohyb": {
+   "zvuk": "vrzganie.mp3",
+   "kroky": [
+    1,
+    2
+   ],
+   "useky": [
+    [
+     6,
+     98
+    ],
+    [
+     122,
+     186
+    ]
+   ],
+   "snimky": 192,
+   "fps": 24,
+   "hlasitost": 0.4
+  }
+ },
+ "krokStart": 0,
+ "rozmazanie": {
+  "sirka": 1.448,
+  "vyska": 2.048,
+  "stred": [
+   0,
+   -0.224
+  ],
+  "zoom": 0.3,
+  "sila": 0.55,
+  "belost": 0.2
+ },
+ "naklon": {
+  "max": 100,
+  "citlivost": 0.009,
+  "smer": [
+   -1,
+   1
+  ],
+  "start": [
+   -1.13,
+   -0.42
+  ],
+  "okoloOsi": true,
+  "stredKroku": {
+   "uzol": "Scena",
+   "stred": [
+    0,
+    0
+   ],
+   "najviac": 0.84
+  }
+ },
+ "zoomDole": true,
+ "bezPredlohy": {
+  "naklon": 0,
+  "sirka": 0.9,
+  "vyska": 0.02,
+  "pozadie": "linear-gradient(#bfe0f7 0%,#eaf4fb 55%,#e9dfc8 100%)",
+  "hlaska": "Potiahni prstom a pozri si páku zo všetkých strán."
+ }
+}
