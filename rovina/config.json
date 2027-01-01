@@ -1,6 +1,6 @@
 {
  "nazov": "Naklonená rovina",
- "verzia": "11",
+ "verzia": "12",
  "uvod": "Vyfarbi obrázky. Potom naň namier telefón a pozri, ako dostať ťažký sud na korbu auta!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -128,5 +128,6 @@
   "rozpravanie": true,
   "spat": "🎬 Späť na video",
   "naObrazovku": 1.0
- }
+ },
+  "bezPredlohy": {"naklon": 0, "sirka": 0.9, "vyska": 0.02, "pozadie": "linear-gradient(#bfe0f7 0%,#eaf4fb 55%,#e9dfc8 100%)", "hlaska": "Potiahni prstom a pozri si rovinu zo všetkých strán."}
 }
