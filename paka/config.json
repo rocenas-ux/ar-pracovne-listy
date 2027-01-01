@@ -24,22 +24,25 @@
   {
    "objekt": "BezPaky",
    "text": "1. Bez páky – debnu zdvihneš len trošku a ide to veľmi ťažko.",
-   "najviac": 0.92
+   "najviac": 0.92,
+   "zvuk": "bez.mp3"
   },
   {
    "objekt": "KratkeRameno",
-   "text": "2. Opora ďalej od debny – stačí polovica sily, ale ruky prejdú dvakrát dlhšiu cestu.",
-   "najviac": 0.98
+   "text": "2. Opora ďalej od debny – stačí polovica sily, ale ruky prejdú dvakrát dlhšiu dráhu.",
+   "najviac": 0.98,
+   "zvuk": "kratke.mp3"
   },
   {
    "objekt": "DlheRameno",
-   "text": "3. Opora blízko debny – stačí štvrtina sily, ale ruky prejdú štyrikrát dlhšiu cestu.",
+   "text": "3. Opora blízko debny – stačí štvrtina sily, ale ruky prejdú štyrikrát dlhšiu dráhu.",
    "najviac": 0.98
   },
   {
    "objekt": "Furik",
    "text": "4. Fúrik – aj to je páka. Oporu má v kolese.",
-   "najviac": 0.98
+   "najviac": 0.98,
+   "zvuk": "furik.mp3"
   }
  ],
  "krokTlacidlo": "⚖️ Ďalšia páka →",
@@ -49,6 +52,7 @@
  },
  "kameraHD": false,
  "zvuky": {
+  "rozpravanie": "uvod.mp3",
   "pohyb": {
    "zvuk": "vrzganie.mp3",
    "kroky": [
