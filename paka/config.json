@@ -1,6 +1,6 @@
 {
  "nazov": "Páka",
- "verzia": "3",
+ "verzia": "4",
  "uvod": "Vyfarbi obrázky. Potom na ne namier telefón a pozri, ako páka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -37,7 +37,7 @@
    "objekt": "DlheRameno",
    "text": "3. Opora blízko debny – stačí štvrtina sily, ale ruky prejdú štyrikrát dlhšiu dráhu.",
    "najviac": 0.98,
-   "bezKomentara": true
+   "zvuk": "dlhe.mp3"
   },
   {
    "objekt": "Furik",
