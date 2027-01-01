@@ -1,6 +1,6 @@
 {
  "nazov": "Vidlochvost feniklový",
- "verzia": "7",
+ "verzia": "9",
  "uvod": "Vyfarbi motýľa a namier naň telefón – vyletí z papiera! Potom ťukni na 🎨 Moje farby.",
  "paticka": "Objav v EDU",
  "farby": {
@@ -9,7 +9,7 @@
  },
  "typ": "3d",
  "model": "model.glb",
- "mierka": 6.767,
+ "mierka": 7.6,
  "posun": [
   0.037594,
   0.034461
@@ -39,17 +39,17 @@
  "kroky": [
   {
    "objekt": "Vajicka",
-   "text": "1. Vajíčko – samička ho nakladie na list feniklu alebo mrkvy.",
+   "text": "1. Vajíčko – leží na liste. Keď stmavne, vylezie z neho malá húsenička.",
    "zvuk": "vajicka.mp3"
   },
   {
    "objekt": "Husenica",
-   "text": "2. Húsenica – zelená s čiernymi pásikmi a oranžovými bodkami. Je a rastie.",
+   "text": "2. Húsenica – je a rastie. Keď ju niečo vyruší, vystrčí oranžové rožky.",
    "zvuk": "husenica.mp3"
   },
   {
    "objekt": "Kukla",
-   "text": "3. Kukla – visí na stonke v hodvábnom opasku. Vnútri sa húsenica mení na motýľa.",
+   "text": "3. Kukla – drží ju hodvábny opasok. Počkaj, kým sa z nej vyliahne motýľ!",
    "zvuk": "kukla.mp3"
   },
   {
@@ -58,6 +58,7 @@
    "zvuk": "motyl_rec.mp3"
   }
  ],
+ "krokOdZaciatku": true,
  "krokTlacidlo": "🦋 Životný cyklus →",
  "texty": {
   "hlaska": "Namier kameru na svojho motýľa",
@@ -77,8 +78,12 @@
  "missTolerance": 20,
  "naklon": {
   "max": 0.9,
-  "citlivost": 0.004
+  "citlivost": 0.004,
+  "smer": [
+   -1,
+   1
+  ]
  },
  "bezPauzy": true,
-  "bezPredlohy": {"naklon": 40, "sirka": 0.9, "vyska": -0.02, "pozadie": "podklad.jpg", "otacanie": 0.25, "hlaska": "Potiahni prstom a otáčaj motýľom."}
+  "bezPredlohy": {"naklon": 40, "sirka": 1.05, "vyska": -0.05, "pozadie": "podklad.jpg", "otacanie": 0.25, "hlaska": "Potiahni prstom a otáčaj motýľom."}
 }

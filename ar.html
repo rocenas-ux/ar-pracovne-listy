@@ -94,7 +94,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "39";
+const SABLONA = "40";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -1079,8 +1079,12 @@ async function start() {
         const o = pz.telo.getObjectByName(k.objekt); if (o) o.visible = i === krok;
         const st = pz.stojan.userData.stredy; if (st && i === krok && st[k.objekt]) { const u = pz.stojan.userData; u.otocka.position.copy(st[k.objekt]); u.cas = 0; u.ciel = 0; u.novy = true; }
       }));
+      if (cfg.krokOdZaciatku) krokOdZaciatku();
       if (kroky.length && viditelnych && (hotovo || volno) && rezim === "model") hint.textContent = kroky[krok].text;
     }
+    // cfg.krokOdZaciatku: true – animácia kroku je príbeh (napr. liahnutie vajíčka), preto sa pri prepnutí kroku aj tlačidlom „Od začiatku“ spustí od začiatku
+    function krokOdZaciatku() { polozky.forEach((pz) => { if (pz.mixer) pz.mixer.setTime(0); }); }
+    if (cfg.krokOdZaciatku && !video) odZaciatku = krokOdZaciatku;
     if (kroky.length) {
       $("#krok").hidden = false; document.body.classList.add("maKroky");
       $("#krok").textContent = cfg.krokTlacidlo || "Ďalší krok →";
