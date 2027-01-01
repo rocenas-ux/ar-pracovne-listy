@@ -4,20 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Moja minca – Rok s peniazmi</title>
+<link rel="stylesheet" href="./uvod/uvod.css?v=1">
 <style>
   :root { --modra:#4479FF; --navy:#2E3D59; --oranz:#FF6201; --ruzova:#FFB0F8; }
   html,body { margin:0; height:100%; background:#000; font-family:"Trebuchet MS","Nunito",sans-serif; overflow:hidden; }
   #ar { position:fixed; inset:0; }
-  #start { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center;
-           gap:16px; background:var(--modra); color:#fff; text-align:center; padding:24px; box-sizing:border-box; }
-  #start h1 { margin:0; font-size:34px; line-height:1.1; letter-spacing:.5px; text-transform:uppercase; }
-  #start p { margin:0; font-size:18px; max-width:360px; }
-  .bublina { background:#fff; color:var(--navy); border-radius:34px; padding:20px 26px; max-width:340px; position:relative; font-size:17px; }
-  .bublina::after { content:""; position:absolute; left:50%; bottom:-14px; margin-left:-12px; border:12px solid transparent; border-top-color:#fff; border-bottom:0; }
   button { font:inherit; font-size:21px; font-weight:800; border:0; border-radius:999px; padding:15px 32px; background:var(--oranz); color:#fff; cursor:pointer; }
   button.svetle { background:#fff; color:var(--navy); font-size:16px; padding:10px 20px; }
-  #nacitavam { display:none; font-size:17px; }
-  #chyba { color:#ffe1e1; font-size:15px; max-width:340px; }
   .panel { position:fixed; left:50%; transform:translateX(-50%); bottom:22px; z-index:20; width:min(88vw,420px); box-sizing:border-box;
            background:rgba(46,61,89,.9); color:#fff; border-radius:20px; padding:12px 18px; text-align:center; font-size:17px; }
   .panel.najdene { background:rgba(68,121,255,.95); }
@@ -33,13 +26,14 @@
 </head>
 <body>
 <div id="start">
-  <h1>Moja minca</h1>
-  <div class="bublina">Navrhni a vyfarbi svoju mincu. Potom ju namier telefónom – ožije ako skutočná 3D minca!</div>
+  <img class="logo" src="./uvod/logo.webp" alt="Objav vEDU">
+  <h1>Moja <em>minca</em></h1>
+  <p>Navrhni a vyfarbi svoju mincu. Potom ju namier telefónom – ožije ako skutočná 3D minca!</p>
   <p>Zapni zvuk. Na iPhone vypni tichý režim.</p>
-  <button id="spusti">📷 Spustiť kameru</button>
-  <div id="nacitavam">Načítavam…</div>
+  <div id="nac" class="caka"><i></i></div>
+  <button id="spusti">Spustiť kameru</button>
   <div id="chyba"></div>
-  <small>Rok s peniazmi · 5PEŇAZÍ NBS · verzia <span id="cisloVerzie"></span></small>
+  <div id="verzia">Rok s peniazmi · 5PEŇAZÍ NBS · verzia <span id="cisloVerzie"></span></div>
 </div>
 <div id="ar"></div>
 <div id="zoom" hidden>
@@ -69,7 +63,7 @@ const $ = (s) => document.querySelector(s);
 const BASE = "./minca/";
 // Verzia stránky. Ak telefón drží v pamäti staršiu stránku, sám si načíta novú
 // (inak by starý súbor markera nepoznal novo vytlačený pracovný list).
-const VERZIA = "17";
+const VERZIA = "18";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -368,12 +362,21 @@ function pripravSnimanie(renderer, video) {
 }
 
 // ---------------- AR ----------------
+// priebeh načítavania: každá hotová časť (zvuk, logo, kamera) posunie pásik, medzi nimi sa hýbe pomaly
+const nacitanie = { hotove: 0, casti: 3, ukazane: 0, casovac: 0,
+  start() { this.hotove = this.ukazane = 0; $("#nac").classList.remove("caka"); clearInterval(this.casovac); this.vypis(); this.casovac = setInterval(() => { this.ukazane += (Math.min(99, 100 * (this.hotove + 0.8) / this.casti) - this.ukazane) * 0.03; this.vypis(); }, 50); },
+  cast(sl) { const h = () => { this.hotove++; }; Promise.resolve(sl).then(h, h); return sl; },
+  vypis() { $("#nac i").style.width = this.ukazane + "%"; $("#spusti").textContent = "Načítavam… " + Math.floor(this.ukazane) + " %"; },
+  koniec() { clearInterval(this.casovac); this.ukazane = 100; this.vypis(); },
+  stop() { clearInterval(this.casovac); $("#nac").classList.add("caka"); $("#spusti").textContent = "Spustiť kameru"; },
+};
 async function start() {
   $("#spusti").disabled = true;
-  $("#nacitavam").style.display = "block";
+  $("#chyba").textContent = ""; nacitanie.start();
   odomkniZvuk();
   try {
-    const nacitanieZvuku = actx ? nacitajZvuk().catch((e) => console.error(e)) : null;
+    const nacitanieZvuku = nacitanie.cast(actx ? nacitajZvuk().catch((e) => console.error(e)) : null);
+    nacitanie.cast(nacitanieLoga);
     const mindar = new MindARThree({
       container: $("#ar"), imageTargetSrc: BASE + "targets.mind?v=" + VERZIA,
       uiLoading: "no", uiScanning: "no", uiError: "no",
@@ -389,7 +392,7 @@ async function start() {
     scene.add(svetlo);
 
     const kotva = mindar.addAnchor(0);
-    await mindar.start();
+    await nacitanie.cast(mindar.start());
     const snimanie = pripravSnimanie(renderer, mindar.video);
     await nacitanieLoga;
     const minca = postavMincu(snimanie.textura);
@@ -401,7 +404,8 @@ async function start() {
     pripojZoom((z) => nosic.scale.setScalar(z));
 
     await nacitanieZvuku;
-    $("#start").style.display = "none";
+    nacitanie.koniec();
+    setTimeout(() => { $("#start").style.display = "none"; }, 300);      // nech je na chvíľu vidno 100 %
     const hint = $("#hint");
     hint.hidden = false;
     let viditelna = false, odNajdenia = 0, hotovo = false;
@@ -442,7 +446,7 @@ async function start() {
   } catch (err) {
     console.error(err);
     $("#spusti").disabled = false;
-    $("#nacitavam").style.display = "none";
+    nacitanie.stop();
     $("#chyba").textContent = "Kameru sa nepodarilo spustiť. Povoľ prístup ku kamere v prehliadači.";
   }
 }

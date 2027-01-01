@@ -6,13 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Život na Oravskom hrade</title>
 <!-- Oravský hrad: 5 zastavení s RTG pohľadom a vrecom predmetov. Obsah (texty, miesta) je v zastavenia.js. Lib je spoločná s ostatnými listami. -->
+<link rel="stylesheet" href="../uvod/uvod.css?v=1">
 <style>
-@font-face{font-family:B;src:url(pismo/bricolage-grotesque-latin-800-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
-@font-face{font-family:B;src:url(pismo/bricolage-grotesque-latin-ext-800-normal.woff2);unicode-range:U+0100-02FF}
-@font-face{font-family:P;font-weight:500;src:url(pismo/poppins-latin-500-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
-@font-face{font-family:P;font-weight:500;src:url(pismo/poppins-latin-ext-500-normal.woff2);unicode-range:U+0100-02FF}
-@font-face{font-family:P;font-weight:600;src:url(pismo/poppins-latin-600-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F}
-@font-face{font-family:P;font-weight:600;src:url(pismo/poppins-latin-ext-600-normal.woff2);unicode-range:U+0100-02FF}
 :root{--n:#0B2146;--o:#FF9800;--a:#0091FF;--z:#48D230;--k:#F4F1EA}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--n);color:var(--n);font:500 17px/1.4 P,"Trebuchet MS",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
@@ -22,11 +17,6 @@ button.hl{background:var(--o)}button:disabled{opacity:.45}
 [hidden]{display:none!important}
 #ar{position:fixed;inset:0;overflow:hidden}#ar,#ar *,.bod,#ziara{touch-action:none!important}
 body.stol #ar{background:linear-gradient(#cfe3f3,#F4F1EA 75%)}
-#start{position:fixed;inset:0;z-index:40;background:var(--n);color:#fff;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:28px max(28px,calc(50vw - 210px))}
-#start h1{font-size:clamp(42px,13vw,64px)}#start h1 em{font-style:normal;color:var(--o)}#start p{margin:0}
-#start .bez{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
-#nac{height:8px;background:#ffffff2e}#nac i{display:block;height:100%;width:0;background:var(--z)}
-#chyba{color:#ffd9a0}#verzia{font-size:14px;opacity:.75}
 .lista{position:fixed;top:max(12px,env(safe-area-inset-top));z-index:20;display:flex;gap:8px}
 #vlavo{left:12px}#vpravo{right:12px}
 #vrece{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;background:var(--o)}#vrece svg{width:30px;height:34px}#vrece.skok{animation:skok .5s}@keyframes skok{40%{transform:scale(1.22)}}
@@ -61,6 +51,7 @@ body.uvod #panel,body.uvod #ovl,body.uvod #vlavo{visibility:hidden}
 </head>
 <body>
 <div id="start">
+  <img class="logo" src="../uvod/logo.webp" alt="Objav vEDU">
   <h1>Život na <em>Oravskom</em> hrade</h1>
   <p>Nazrite cez múry a nájdite päť predmetov.</p>
   <div id="nac"><i></i></div>
@@ -81,6 +72,6 @@ body.uvod #panel,body.uvod #ovl,body.uvod #vlavo{visibility:hidden}
 </div>
 <div id="vrecko" hidden><div><h2>Vaše vrece</h2><p id="vtext"></p><div id="mriezka"></div><div class="rad"><button id="otvor" class="hl" hidden>Otvoriť vrece</button><button id="vspat" class="hl">Späť na hrad</button><button id="odznova" class="odz">Začať odznova</button></div></div></div>
 <script type="importmap">{"imports":{"three":"../lib/three.module.js","three/addons/":"../lib/jsm/"}}</script>
-<script type="module" src="hra.js?v=4"></script>
+<script type="module" src="hra.js?v=5"></script>
 </body>
 </html>

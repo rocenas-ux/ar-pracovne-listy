@@ -39,7 +39,7 @@ const loader = new GLTFLoader();
 const nacitaj = (f, postup) => new Promise((ok, zle) => loader.load(f + "?v=" + V, (g) => ok(g.scene), (e) => postup && e.total && postup(e.loaded / e.total), zle));
 let hrad = null; const rezy = {};
 async function nacitajHrad() {
-  const g = await nacitaj("hrad.glb", (p) => { $("#nac i").style.width = p * 100 + "%"; });
+  const g = await nacitaj("hrad.glb", (p) => { p = Math.min(p, 1) * 100; $("#nac i").style.width = p + "%"; $("#spusti").textContent = "Načítavam… " + Math.floor(p) + " %"; });
   const mm = new Map();
   g.traverse((o) => { if (o.isMesh) { if (!mm.has(o.material)) mm.set(o.material, lacny(o.material)); o.material = mm.get(o.material); if (/Rieka/.test(o.material.name)) o.material.color.set(0x3f7f96); } });
   hrad = g; model.add(g);
