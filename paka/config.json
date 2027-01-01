@@ -52,7 +52,6 @@
  },
  "kameraHD": false,
  "zvuky": {
-  "rozpravanie": "uvod.mp3",
   "pohyb": {
    "zvuk": "vrzganie.mp3",
    "kroky": [
