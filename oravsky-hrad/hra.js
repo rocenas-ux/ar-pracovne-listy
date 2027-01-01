@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { ZASTAVENIA, VERZIA, FINALE } from "./zastavenia.js?v=3";
-import { TOKENY, IKONY, vrecko } from "./tokeny.js?v=3";
-const $ = (s) => document.querySelector(s), V = "3", V3 = THREE.Vector3;
+import { ZASTAVENIA, VERZIA, FINALE } from "./zastavenia.js?v=4";
+import { TOKENY, IKONY, vrecko } from "./tokeny.js?v=4";
+const $ = (s) => document.querySelector(s), V = "4", V3 = THREE.Vector3;
 const param = new URLSearchParams(location.search);
 $("#verzia").textContent = "Objav vEDU · " + VERZIA + " · © OpenStreetMap contributors";
 const RTG = '<svg viewBox="-16 -16 32 32"><circle r="15.5" fill="#0B2146"/><g fill="#FF9800"><circle r="3"/>' + [0, 120, 240].map((u) => `<path transform="rotate(${u})" d="M-2.6 -4.5L-6.6 -11.4A13.2 13.2 0 0 1 6.6 -11.4L2.6 -4.5A5.2 5.2 0 0 0 -2.6 -4.5Z"/>`).join("") + "</g></svg>";
@@ -271,6 +271,59 @@ function zaver(P_) {
   const os = document.createElement("div"); os.className = "karty os"; for (const z of P_.slice(0, 5)) { const e = karta(z, "div"); os.append(e); } $("#tlac").prepend(os); vyska();
 }
 
+// ---------------- úvodné video bez pozadia (hore farba, dole maska); hrad sa ukáže až po ňom ----------------
+const PV = { farba: 1136 / 1696, maska: 560 / 1696, pomer: 640 / 1136 };
+const vid = document.createElement("video"); vid.muted = vid.playsInline = true; vid.setAttribute("playsinline", ""); vid.setAttribute("muted", ""); vid.preload = "auto";
+const uv = { scena: new THREE.Scene(), kam: new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1), plocha: null, bezi: false, konci: false, stoji: 0, cas: -1, x: 0, y: 0 };
+let zvukCtx = null, zvukBuf = null, zvukHra = null;
+const video = fetch("uvod.mp4?v=" + V).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => { vid.src = URL.createObjectURL(b); vid.load(); return true; }).catch(() => false);
+const zvukData = fetch("uvod.mp3?v=" + V).then((r) => r.ok ? r.arrayBuffer() : null).catch(() => null);
+function odomkni() {                                          // musí bežať priamo v ťuknutí, inak iPhone video ani zvuk nepustí
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; zvukCtx = new (window.AudioContext || window.webkitAudioContext)(); zvukCtx.resume(); zvukData.then((d) => d && zvukCtx && zvukCtx.decodeAudioData(d, (b) => { zvukBuf = b; }, () => {})); } catch (e) {}
+  if (vid.src) vid.play().then(() => { if (!uv.bezi) { vid.pause(); vid.currentTime = 0; } }).catch(() => {});
+}
+function ticho() { if (zvukHra) { try { zvukHra.stop(); } catch (e) {} zvukHra = null; } }
+async function uvod() {
+  document.body.classList.add("uvod"); stav = "uvod"; svet.visible = false; $("#preskoc").hidden = false;
+  const ok = await Promise.race([video, new Promise((x) => setTimeout(x, 12000))]); if (stav !== "uvod") return;
+  if (!ok) return koniecUvodu();
+  const t = new THREE.VideoTexture(vid); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  uv.plocha = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, premultipliedAlpha: true, uniforms: { map: { value: t }, sila: { value: 0 } },
+    vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `varying vec2 vUv;uniform sampler2D map;uniform float sila;void main(){float y=clamp(vUv.y,.004,.996);vec3 f=texture2D(map,vec2(vUv.x,${1 - PV.farba}+y*${PV.farba})).rgb;float a=clamp((texture2D(map,vec2(vUv.x,y*${PV.maska})).g-.03)/.93,0.,1.);if(a<.01)discard;gl_FragColor=vec4(min(f,vec3(a)),a)*sila;}` }));
+  uv.plocha.frustumCulled = false; uv.scena.add(uv.plocha); vid.currentTime = 0; uv.bezi = true;
+}
+function hybUvod(dt) {
+  if (!uv.plocha) return;
+  const hraj = uv.bezi && viditelny && !document.hidden, u = uv.plocha.material.uniforms.sila, c = innerWidth / innerHeight;
+  if (uv.bezi) {
+    if (hraj && vid.paused && !vid.ended) vid.play().catch(() => {});
+    if (!hraj && !vid.paused) vid.pause();
+    const ide = hraj && !vid.paused && vid.currentTime > 0 && !vid.ended;
+    if (ide && !zvukHra && zvukBuf && zvukCtx.state === "running" && vid.currentTime < zvukBuf.duration) { zvukHra = zvukCtx.createBufferSource(); zvukHra.buffer = zvukBuf; zvukHra.connect(zvukCtx.destination); zvukHra.start(0, vid.currentTime); }
+    if (!hraj) ticho();
+    uv.stoji = hraj && vid.currentTime === uv.cas ? uv.stoji + dt : 0; uv.cas = vid.currentTime;
+    if (vid.ended || vid.error || uv.stoji > 6) return koniecUvodu();      // video sa nepohlo: dieťa nečaká, ide rovno na hrad
+    if (vid.currentTime > 0) u.value = viditelny ? Math.min(1, u.value + dt * 3) : Math.max(0, u.value - dt * 4);
+  } else { u.value -= dt * 2; if (u.value <= 0) return ukazHrad(); }
+  // takmer na celú obrazovku, čelom k dieťaťu; jemne sleduje, kde je papier
+  let x = 0, y = 0; if (rezim === "ar" && viditelny) { q.setFromMatrixPosition(kotva.group.matrixWorld).project(mindar.camera); x = Math.max(-.04, Math.min(.04, q.x)); y = Math.max(-.08, Math.min(.08, q.y)); }
+  const f = 1 - Math.exp(-dt * 6); uv.x += (x - uv.x) * f; uv.y += (y - uv.y) * f;
+  const sy = Math.min(1, c / PV.pomer); uv.plocha.scale.set(sy * PV.pomer / c, sy, 1); uv.plocha.position.set(uv.x, uv.y, 0);
+}
+function koniecUvodu() {                                      // video sa rozplynie, potom vyrastie hrad
+  if (stav !== "uvod") return; uv.bezi = false; ticho(); vid.pause(); $("#preskoc").hidden = true;
+  if (!uv.plocha) ukazHrad();
+}
+function ukazHrad() {
+  zahodUvod(); document.body.classList.remove("uvod"); svet.visible = true; P.sirka = 900; P.yaw = PREHLAD.yaw - 1.6; P.sklon = 40; prehlad(); rozmer();
+}
+function zahodUvod() {                                        // uvoľní pamäť telefónu
+  if (uv.plocha) { uv.plocha.material.uniforms.map.value.dispose(); uv.plocha.material.dispose(); uv.plocha.geometry.dispose(); uv.scena.clear(); uv.plocha = null; }
+  const u = vid.src; vid.removeAttribute("src"); vid.load(); if (u) URL.revokeObjectURL(u); if (zvukCtx) { zvukCtx.close().catch(() => {}); zvukCtx = zvukBuf = null; }
+}
+$("#preskoc").onclick = koniecUvodu;
+
 // ---------------- kamera: papier alebo stôl ----------------
 const kamera = () => rezim === "ar" ? mindar.camera : kamStol;
 async function spustiAR() {
@@ -306,10 +359,10 @@ $("#poloz").onclick = async () => {
   $("#poloz").disabled = false;
 };
 async function zacni(ar) {
-  $("#spusti").disabled = $("#bez").disabled = true; $("#chyba").textContent = "";
+  $("#spusti").disabled = $("#bez").disabled = true; $("#chyba").textContent = ""; odomkni();
   try { if (ar) await spustiAR(); else spustiStol(); }
   catch (e) { console.warn(e); $("#chyba").textContent = "Kamera sa nespustila. Povoľte ju v prehliadači alebo pokračujte bez kamery."; $("#spusti").disabled = $("#bez").disabled = false; return; }
-  $("#start").hidden = true; $("#hra").hidden = false; prehlad(); rozmer(); 
+  $("#start").hidden = true; $("#hra").hidden = false; uvod(); rozmer();
 }
 $("#spusti").onclick = () => zacni(true); $("#bez").onclick = () => zacni(false);
 
@@ -336,9 +389,11 @@ function slucka(t) {
   poloz(); const kam = kamera();
   const pr = stav === "prehlad"; bodyEl.forEach((b) => { b.hidden = !pr; }); if (pr) rozloz(kam);
   if (!$("#ziara").hidden && token) naObraz($("#ziara"), token.position, kam);
+  hybUvod(dt);
   renderer.render(rezim === "ar" ? mindar.scene : scena3.stol, kam);
+  if (uv.plocha) { renderer.autoClear = false; renderer.render(uv.scena, uv.kam); renderer.autoClear = true; }
 }
 window.__stav = () => ({ rezim, stav, viditelny, fps: Math.round(fps), troj: renderer.info.render.triangles, volania: renderer.info.render.calls, mam: [...mam], P: { ...P, ciel: P.ciel.toArray() } });
-window.__hra = { iskry, finale, mam, otvor, ZASTAVENIA, P, C };
+window.__hra = { uv, vid, zvuk: () => !!zvukHra, iskry, finale, mam, otvor, ZASTAVENIA, P, C };
 nacitajHrad().then(() => { $("#nac i").style.width = "100%"; $("#spusti").textContent = "Spustiť kameru"; $("#spusti").disabled = $("#bez").disabled = false; if (param.has("stol")) zacni(false); })
   .catch((e) => { console.error(e); $("#spusti").textContent = "Chyba načítania"; $("#chyba").textContent = "Hrad sa nepodarilo načítať. Skontrolujte internet a obnovte stránku."; });

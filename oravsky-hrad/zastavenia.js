@@ -1,5 +1,5 @@
 // Obsah zážitku. Texty schválil Rastislav 31. 12. 2026. Súradnice sú v metroch modelu [východ, sever, výška].
-export const VERZIA = "skúšobná 3";
+export const VERZIA = "skúšobná 4";
 export const ZASTAVENIA = [
   { id: "citadela", nazov: "Citadela", bod: [-21, 77, 108], predmet: "Listina", rok: 1267, hotovo: true,
     rez: { subor: "rez_citadela.glb", n: [-0.61887, 0.78549], off: 72.4285 },
