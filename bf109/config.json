@@ -1,6 +1,6 @@
 {
  "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
- "verzia": "15",
+ "verzia": "16",
  "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
  "paticka": "Múzeum SNP",
  "farby": {
@@ -176,5 +176,10 @@
    "#3c3e44"
   ],
   "krytie": 0.7
+ },
+ "bezPredlohy": {
+  "rozpatie": 10,
+  "naklon": 55,
+  "hlaska": "Potiahni prstom a lietadlo sa otočí. Ťukni – urobí výkrut."
  }
 }
