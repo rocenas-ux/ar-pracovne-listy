@@ -90,7 +90,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
 
 const $ = (s) => document.querySelector(s);
-const SABLONA = "46";
+const SABLONA = "47";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -160,6 +160,9 @@ if (cfg.farby) {
   if (cfg.farby.akcent) document.documentElement.style.setProperty("--akcent", cfg.farby.akcent);
 }
 // vyššie rozlíšenie kamery => ostrejšia kresba (stojí trochu výkonu; vypni "kameraHD": false)
+// cfg.sledovanie = { jemne: true, zhoda: 0.7, obraz: 0 } – presnejšie sledovanie papiera (upravené lib/controller): jemne = poloha bodov aj
+// na zlomky bodu, zhoda = prah podobnosti (predvolene 0.8), obraz = 0 podrobnejší obraz markera (náročnejšie), 1 predvolený
+if (cfg.sledovanie) window.__mindarSledovanie = cfg.sledovanie;
 if (cfg.kameraHD !== false) window.__mindarVideo = { width: { ideal: 1280 }, height: { ideal: 960 } };
 const Z = cfg.zvuky || {};
 if (Z.rozpravanie || Z.pozadie) $("#zvukTip").hidden = false;
@@ -849,7 +852,7 @@ function videoNaObrazovku(pz, camera, dt) {
   const T = C.kStredu ?? 0.85; _vm.x *= 1 - T; _vm.y *= 1 - T;                // kamera MindAR stojí v počiatku a pozerá na −Z
   sk.position.copy(g.worldToLocal(_vm));
 }
-// Bez predlohy sa telefón nesleduje kamerou, paralaxu videa (cfg.video.pozadie) preto riadi pohybový snímač telefónu. iPhone si naň pýta
+// Paralaxu videa (cfg.video.pozadie) riadi pohybový snímač telefónu – rovnako nad papierom aj Bez predlohy, kde sa telefón kamerou nesleduje. iPhone si naň pýta
 // povolenie, a to len priamo po ťuknutí – preto zapni() patrí do obsluhy kliknutia. Bez snímača alebo povolenia sa scéna jemne kolíše sama.
 const snimacPohybu = (() => {
   let zapnuty = false, cas = -1e9, kolisanie = 0, podiel = 0; const ox = [0, 0, 0], oy = [0, 0, 0], oz = [0, 0, 0]; let pokoj = null;
@@ -873,7 +876,8 @@ const snimacPohybu = (() => {
       DeviceOrientationEvent.requestPermission().then((v) => { if (v === "granted") pocuvaj(); }).catch(() => {});
     },
     vynuluj() { pokoj = null; kolisanie = 0; },
-    krok(dt) {                                                 // [vpravo, hore] – odkiaľ sa dieťa pozerá na obrazovku
+    // [vpravo, hore] – odkiaľ sa dieťa pozerá na obrazovku; nahrada = čo použiť bez snímača (inak sa scéna jemne kolíše)
+    krok(dt, nahrada) {
       const zivy = performance.now() - cas < 1500; kolisanie += dt;
       podiel += ((zivy ? 1 : 0) - podiel) * Math.min(1, dt * 3);
       let x = 0, y = 0;
@@ -882,10 +886,52 @@ const snimacPohybu = (() => {
         for (let i = 0; i < 3; i++) pokoj[i] += (oz[i] - pokoj[i]) * Math.min(1, dt / 6);
         x = 1.6 * sk(pokoj, ox); y = 1.6 * sk(pokoj, oy);
       }
-      return [x * podiel + 0.3 * Math.sin(kolisanie * 0.8) * (1 - podiel), y * podiel + 0.12 * Math.sin(kolisanie * 0.55) * (1 - podiel)];
+      const n = nahrada || [0.3 * Math.sin(kolisanie * 0.8), 0.12 * Math.sin(kolisanie * 0.55)];
+      return [x * podiel + n[0] * (1 - podiel), y * podiel + n[1] * (1 - podiel)];
     },
   };
 })();
+// cfg.stabilizacia = { plynule: true, … } – vlastné ustálenie polohy listu namiesto filtra MindAR (ten pri chvení ruky nechá obraz poskakovať).
+// Poloha na obrazovke, vzdialenosť a natočenie sa vyhladzujú zvlášť: v pokoji silno, pri skutočnom pohybe rýchlo. Ojedinelý chybný
+// odhad sa zahodí a medzi dvoma odhadmi sa obraz posúva plynulo v každej snímke. Kresba z papiera potrebuje presnú polohu, preto len bez nej.
+//   pokoj: [poloha, vzdialenosť, natočenie] v Hz (menej = pokojnejšie), pohyb: [..] = ako rýchlo sa prispôsobí, skok/uhol/potvrdenie ako nižšie
+function plynulaPoloha(kotva, st) {
+  const [fP, fV, fN] = st.pokoj || [1, 0.45, 0.4], [bP, bV, bN] = st.pohyb || [14, 8, 2];
+  const MAX = st.skok ?? 0.15, MAX_U = (st.uhol ?? 14) * Math.PI / 180, POTVRD = st.potvrdenie ?? 3, DOJAZD = st.dojazd ?? 0.05;
+  const g = kotva.group, rp = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3();
+  const M = new THREE.Matrix4(), cp = new THREE.Vector3(), cq = new THREE.Quaternion(), op = new THREE.Vector3(), d3 = new THREE.Vector3();
+  const mp = new THREE.Vector3(), mq = new THREE.Quaternion();                  // posledný prijatý (nevyhladený) odhad
+  const kp = new THREE.Vector3(), kq = new THREE.Quaternion();                  // podozrivý odhad, čaká na potvrdenie
+  const f = [0, 0, 0], v = [0, 0, 0]; let vn = 0, ma = false, mimo = 0, cas = 0, posl = 0;
+  const alfa = (hz, dt) => 1 - Math.exp(-2 * Math.PI * hz * dt);
+  const fq = new THREE.Quaternion(), pq = new THREE.Quaternion();
+  const daleko = (a, aq, b, bq) => Math.max(a.distanceTo(b) / (rs.x || 1) / MAX, aq.angleTo(bq) / MAX_U) > 1;
+  kotva.onTargetUpdate = () => {
+    if (!g.visible) { ma = false; return; }
+    const t = performance.now() / 1000; g.matrix.decompose(rp, rq, rs);
+    if (t - posl > 1) ma = false; posl = t;                     // návrat z režimu Bez predlohy – začína sa odznova
+    const dt = Math.min(0.2, Math.max(0.005, t - cas)), z = -rp.z, m = [rp.x / z, rp.y / z, Math.log(z)];
+    if (!ma) {
+      for (let i = 0; i < 3; i++) { f[i] = m[i]; v[i] = 0; } vn = 0; fq.copy(rq); mp.copy(rp); mq.copy(rq); op.copy(rp); cq.copy(rq); ma = true; mimo = 0; cas = t;
+    } else if (daleko(rp, rq, mp, mq) && !(mimo && !daleko(rp, rq, kp, kq) && mimo + 1 >= POTVRD)) {
+      mimo = mimo && !daleko(rp, rq, kp, kq) ? mimo + 1 : 1; kp.copy(rp); kq.copy(rq);     // skok: platí, až keď ho potvrdia ďalšie snímky
+    } else {
+      mimo = 0; cas = t; const av = alfa(1.2, dt);
+      for (let i = 0; i < 3; i++) v[i] += ((m[i] - f[i]) / dt * alfa(i < 2 ? fP : fV, dt) - v[i]) * av;
+      const rych = Math.hypot(v[0], v[1]);
+      for (let i = 0; i < 3; i++) f[i] += (m[i] - f[i]) * alfa(i < 2 ? fP + bP * rych : fV + bV * Math.abs(v[2]), dt);
+      pq.copy(fq); vn += (pq.angleTo(rq) / dt * alfa(fN, dt) - vn) * av; fq.slerp(rq, alfa(fN + bN * vn, dt));
+      mp.copy(rp); mq.copy(rq);
+    }
+    poloz();
+  };
+  function poloz() { g.matrix = M.compose(op, cq, rs); g.matrixWorldNeedsUpdate = true; }
+  return (dt) => {                                             // každá snímka: plynulý presun k vyhladenej polohe
+    if (!ma || !g.visible) return;
+    const z = Math.exp(f[2]), k = 1 - Math.exp(-dt / DOJAZD);
+    cp.set(f[0] * z, f[1] * z, -z); op.lerp(cp, k); cq.slerp(fq, k); poloz();
+  };
+}
 // cfg.naklon.stredKroku.najviac = 0.95 – krok sa pri zobrazení zmenší, ak by bol širší než 95 % obrazovky (široká reťaz); potom už veľkosť
 // ostáva, takže priblížením telefónu sa dá pozrieť detail
 function krokNaObrazovku(pz, objekt, camera, dt) {
@@ -932,6 +978,7 @@ async function start() {
   $("#spusti").disabled = true;
   $("#chyba").textContent = ""; $("#nac").classList.remove("caka"); nacitanie.start();
   odomkniZvuk(); const sprava = hrajNacitavanie();
+  if (cfg.video && cfg.video.pozadie) snimacPohybu.zapni();     // iPhone: povolenie pohybu len hneď po ťuknutí, pred otázkou na kameru
   const video = cfg.video ? pripravVideo() : null;
   try {
     const zv = (k, f) => f ? nacitanie.zvuk(nacitajZvuk(k, f)) : Promise.resolve();
@@ -944,10 +991,11 @@ async function start() {
       zv("pohyb", Z.pohyb && Z.pohyb.zvuk).catch(console.error),
       ...(cfg.kroky || []).map((k, i) => zv("krok" + i, k.zvuk).catch(console.error)),   // komentár ku každému kroku
     ]);
+    const ustal = cfg.stabilizacia && cfg.stabilizacia.plynule && !cfg.kresba ? cfg.stabilizacia : null, ustalovace = [];
     const mindar = new MindARThree({
       container: $("#ar"), imageTargetSrc: BASE + (cfg.marker || "targets.mind") + "?v=" + V,
       uiLoading: "no", uiScanning: "no", uiError: "no",
-      filterMinCF: cfg.filterMinCF ?? 0.0005, filterBeta: cfg.filterBeta ?? 0.01,
+      filterMinCF: ustal ? 100 : cfg.filterMinCF ?? 0.0005, filterBeta: ustal ? 0 : cfg.filterBeta ?? 0.01,
       // objekt nezmizne hneď, keď kamera na chvíľu stratí list (rozmazanie, pohyb ruky); rýchlejšie sa objaví
       missTolerance: cfg.missTolerance ?? 10, warmupTolerance: cfg.warmupTolerance ?? 3,
     });
@@ -964,7 +1012,8 @@ async function start() {
     // cfg.stabilizacia: true | { skok: 0.12, uhol: 12, potvrdenie: 3, tlmenie: 0.5 }
     // Tlmí chvenie a ignoruje ojedinelý chybný odhad polohy (model „poskočí“) – pomáha pri listoch,
     // kde má marker málo záchytných bodov. Skutočný pohyb sa prijme, ak trvá aspoň `potvrdenie` snímok.
-    if (cfg.stabilizacia) {
+    if (ustal) kotvy.forEach((k) => ustalovace.push(plynulaPoloha(k, ustal)));
+    else if (cfg.stabilizacia) {
       const st = cfg.stabilizacia === true ? {} : cfg.stabilizacia;
       const MAX_POS = st.skok ?? 0.12, MAX_UHOL = (st.uhol ?? 12) * Math.PI / 180;
       const POTVRD = st.potvrdenie ?? 3, TLM = st.tlmenie ?? 0.5;
@@ -1236,7 +1285,7 @@ async function start() {
         hint.classList.add("najdene");
         hint.textContent = hotovo ? (snimanie && (!naTl || kresbaStav === "zap") ? T.kresbaHotovo : (rezim === "model" && cfg.video ? (kroky.length ? kroky[krok].text : cfg.video.hlaskaModel || T.najdene) : T.najdene)) : T.kresbaCakaj;
         if (video && (!usporne || (rezim === "video" && !pauza))) video.play().catch(() => {});
-        if (pz.videoSkup && pz.videoSkup.userData.vynuluj) pz.videoSkup.userData.vynuluj();
+        if (pz.videoSkup && pz.videoSkup.userData.vynuluj) { pz.videoSkup.userData.vynuluj(); snimacPohybu.vynuluj(); }
         hrajPozadie();
         if (!rozpravaneUz && (!usporne || komentarPriVideu || rezim !== "video")) { if (dvaKomentare) hrajRozpravanie(komentarRezimu()); else if (buf.rozpravanie && !(video && kroky.length && rezim === "model")) hrajRozpravanie(); else hrajKrok(); }
       };
@@ -1350,6 +1399,7 @@ async function start() {
     renderer.setAnimationLoop(() => {
       const dt = Math.min(hodiny.getDelta(), 0.1), t = hodiny.elapsedTime;
       if (viditelnych) odNajdenia += dt;
+      if (!volno) for (const u of ustalovace) u(dt);
       if (snimanie && aktivna && !volno && (!naTl || kresbaStav === "snima")) {
         const st = snimanie.krok(aktivna.kotva.group, camera, $("#ar"));
         if (st < 1) hint.textContent = st === 0 ? T.kresbaCakaj : `Načítavam tvoju kresbu… ${Math.round(st * 100)} %`;
@@ -1428,7 +1478,7 @@ async function start() {
           else if (pz.videoSkup.userData.paralaxa) {
             pz.kotva.group.worldToLocal(kam); const dl = kam.length() || 1, sx = kam.x / dl, sy = kam.y / dl;   // odkiaľ sa telefón pozerá
             kam.setFromMatrixPosition(pz.kotva.group.matrixWorld).project(camera);                              // a ako je natočený
-            pz.videoSkup.userData.paralaxa(sx - 0.3 * kam.x, sy - 0.3 * kam.y, dt);
+            pz.videoSkup.userData.paralaxa(...snimacPohybu.krok(dt, [sx - 0.3 * kam.x, sy - 0.3 * kam.y]), dt);   // rovnaký pohyb pozadia ako Bez predlohy
           }
         }
         if (cfg.typ === "2d") {
