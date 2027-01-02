@@ -1,0 +1,245 @@
+{
+ "nazov": "Messerschmitt Bf 109 G – povstalecká stíhačka",
+ "verzia": "1",
+ "uvod": "Vyfarbi obrázok, ťukni na tlačidlo a namier telefón na omaľovánku. Stíhačka z Tri Dubov vzlietne!",
+ "paticka": "Objav vEDU",
+ "farby": {
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
+ },
+ "typ": "3d",
+ "model": "../bf109/model.glb",
+ "mierka": 0.05,
+ "posun": [
+  0,
+  0.03
+ ],
+ "orientacia": "stoji",
+ "osOtacania": "zvisla",
+ "otacanie": 0.22,
+ "vzlet": true,
+ "vznasanie": 0.15,
+ "kmitanie": 0,
+ "rotory": [
+  {
+   "objekt": "Vrtula_os",
+   "os": "z",
+   "rychlost": 40
+  }
+ ],
+ "oblaky": {
+  "pocet": 8,
+  "rozsah": [
+   14,
+   -2,
+   11,
+   18
+  ],
+  "rychlost": 5,
+  "velkost": 6,
+  "nepriehladnost": 0.38
+ },
+ "vykrut": {
+  "objekt": "Bf109_LET",
+  "os": "z",
+  "trvanie": 2.5,
+  "zvuk": 1.35
+ },
+ "podklad": {
+  "obrazok": "../bf109/zem.jpg",
+  "sirka": 1,
+  "vyska": 1.313,
+  "stred": [
+   0,
+   0.0748
+  ]
+ },
+ "texty": {
+  "hlaska": "Namier kameru na vyfarbenú omaľovánku",
+  "najdene": "Stíhačka letí! Ťukni na displej – urobí výkrut. Dole prepneš znaky."
+ },
+ "zvuky": {
+  "pohyb": {
+   "zvuk": "../bf109/motor.mp3",
+   "snimky": 288,
+   "fps": 24,
+   "hlasitost": 0.4,
+   "pocasReci": 0.45,
+   "priebeh": [
+    [
+     0,
+     0.7,
+     1
+    ],
+    [
+     164,
+     0.7,
+     1
+    ],
+    [
+     172,
+     0.8,
+     1.04
+    ],
+    [
+     206,
+     1.25,
+     1.32
+    ],
+    [
+     216,
+     1.2,
+     1.3
+    ],
+    [
+     240,
+     0.85,
+     1.05
+    ],
+    [
+     264,
+     0.7,
+     0.98
+    ],
+    [
+     276,
+     0.7,
+     1
+    ],
+    [
+     288,
+     0.7,
+     1
+    ]
+   ]
+  },
+  "pozadie": "../bf109/hudba.mp3",
+  "pozadieHlasitost": 0.4,
+  "pozadiePocasReci": 0.15,
+  "pozadieStale": true,
+  "rozpravanie": "../bf109/rozpravanie.mp3"
+ },
+ "kameraHD": false,
+ "varianty": [
+  {
+   "nazov": "Povstalecké",
+   "farba": "#D7141A",
+   "hlaska": "Povstalecké znaky lietadla Rudolfa Božíka – Kombinovaná letka, Tri Duby, september 1944",
+   "textury": {
+    "Znak_povst_kridlo": "../bf109/povstalecky_kridlo.png",
+    "Znak_povst_SOP": "../bf109/povstalecky_SOP.png",
+    "Znak_povst_trup": "../bf109/povstalecky_trup.png"
+   }
+  },
+  {
+   "nazov": "Pred povstaním",
+   "farba": "#11457E",
+   "hlaska": "Znak slovenského letectva pred povstaním – modrý kríž s červeným kruhom",
+   "textury": {
+    "Znak_povst_kridlo": "../bf109/slovensky_kriz.png",
+    "Znak_povst_SOP": "../bf109/slovensky_kriz.png",
+    "Znak_povst_trup": "../bf109/slovensky_kriz.png"
+   }
+  }
+ ],
+ "lesk": {
+  "materialy": [
+   "Kamuflaz_",
+   "Lak_diely",
+   "Znak_"
+  ],
+  "drsnost": 1,
+  "kov": 1,
+  "odlesky": 1.0,
+  "obloha": "slnko"
+ },
+ "naklananie": {
+  "uhol": 18,
+  "snimky": [
+   0,
+   168
+  ],
+  "slucka": 288,
+  "fps": 24,
+  "smer": -1
+ },
+ "dym": {
+  "objekt": "Bf109_LET",
+  "vyfuky": [
+   [
+    -0.54,
+    -0.16,
+    1.3
+   ],
+   [
+    0.54,
+    -0.16,
+    1.3
+   ],
+   [
+    -0.53,
+    -0.16,
+    1.49
+   ],
+   [
+    0.53,
+    -0.16,
+    1.49
+   ],
+   [
+    -0.52,
+    -0.16,
+    1.69
+   ],
+   [
+    0.52,
+    -0.16,
+    1.69
+   ],
+   [
+    -0.51,
+    -0.16,
+    1.88
+   ],
+   [
+    0.51,
+    -0.16,
+    1.88
+   ],
+   [
+    -0.5,
+    -0.16,
+    2.07
+   ],
+   [
+    0.5,
+    -0.16,
+    2.07
+   ],
+   [
+    -0.48,
+    -0.16,
+    2.26
+   ],
+   [
+    0.48,
+    -0.16,
+    2.26
+   ]
+  ],
+  "pauza": [
+   6,
+   14
+  ],
+  "farby": [
+   "#0a0a0c",
+   "#3c3e44"
+  ],
+  "krytie": 0.7
+ },
+ "bezPredlohy": {
+  "rozpatie": 10,
+  "naklon": 55,
+  "hlaska": "Potiahni prstom a lietadlo sa otočí. Ťukni – urobí výkrut."
+ }
+}
