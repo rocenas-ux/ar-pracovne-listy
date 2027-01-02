@@ -1,6 +1,6 @@
 {
  "nazov": "Páka",
- "verzia": "4",
+ "verzia": "5",
  "uvod": "Vyfarbi obrázky. Potom na ne namier telefón a pozri, ako páka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -127,29 +127,25 @@
   ],
   "sirka": 0.56,
   "pomer": 1.7778,
-  "zdvih": -0.028,
+  "zdvih": -0.06,
   "pozadie": {
    "obrazok": "pozadie.jpg",
-   "sirka": 0.56,
+   "sirka": 0.55,
    "vyska": 1.176,
    "stredObr": [
     0.5,
     0.5
    ],
    "vyrez": [
-    0.78,
+    0.766,
     0.92
    ],
    "posun": [
     0.35,
     0.15
    ],
-   "okraj": 0.03,
-   "posunPostavy": 0,
-   "zem": [
-    0.27,
-    0.55
-   ]
+   "okraj": 0.014,
+   "posunPostavy": 0
   },
   "stred": [
    0,
