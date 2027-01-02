@@ -1,11 +1,11 @@
 {
  "nazov": "Spitfire – stíhačka nad oblakmi",
- "verzia": "15",
+ "verzia": "16",
  "uvod": "Vyfarbi lietadlo, ťukni na tlačidlo a namier telefón na obrázok. Spitfire vzlietne!",
- "paticka": "Múzeum SNP",
+ "paticka": "Objav vEDU",
  "farby": {
-  "hlavna": "#95012F",
-  "akcent": "#D98A1F"
+  "hlavna": "#0B2146",
+  "akcent": "#FF9800"
  },
  "typ": "3d",
  "model": "model.glb",
