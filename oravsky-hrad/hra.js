@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { ZASTAVENIA, VERZIA, FINALE } from "./zastavenia.js?v=4";
+import { ZASTAVENIA, VERZIA, FINALE } from "./zastavenia.js?v=5";
+import { plynulaPoloha, presneSledovanie, FILTER_VYP } from "../lib/ustalenie.js?v=1";
 import { TOKENY, IKONY, vrecko } from "./tokeny.js?v=4";
 const $ = (s) => document.querySelector(s), V = "4", V3 = THREE.Vector3;
 const param = new URLSearchParams(location.search);
@@ -20,7 +21,7 @@ svet.add(model); model.matrixAutoUpdate = false;
 const svetla = () => { const g = new THREE.Group(); g.add(new THREE.HemisphereLight(0xe4efff, 0x8a7a62, 2.0)); const d = new THREE.DirectionalLight(0xfff1da, 2.3); d.position.set(-1.2, 1.6, 2); g.add(d); return g; };
 scena3.stol.add(svetla());
 const kamStol = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
-let renderer = null, mindar = null, kotva = null, rezim = "stol", viditelny = true;
+let renderer = null, mindar = null, kotva = null, ustal = null, rezim = "stol", viditelny = true;
 const dom = (p) => new V3(p[0], p[2], -p[1]);                 // [východ, sever, výška] -> súradnice modelu
 
 const rovina = new THREE.Plane(), rovinaM = new THREE.Plane(new V3(1, 0, 0), 1e4), ziar = { value: 0 }, mierkaU = { value: 1 };
@@ -329,9 +330,9 @@ const kamera = () => rezim === "ar" ? mindar.camera : kamStol;
 async function spustiAR() {
   if (!mindar) {
     const { MindARThree } = await import("../lib/mindar-image-three.prod.js?v=2");
-    mindar = new MindARThree({ container: $("#ar"), imageTargetSrc: "targets.mind?v=" + V, uiLoading: "no", uiScanning: "no", uiError: "no", filterMinCF: 0.0005, filterBeta: 0.01, missTolerance: 10, warmupTolerance: 3 });
+    presneSledovanie(); mindar = new MindARThree({ container: $("#ar"), imageTargetSrc: "targets.mind?v=" + V, uiLoading: "no", uiScanning: "no", uiError: "no", ...FILTER_VYP, missTolerance: 30, warmupTolerance: 3 });
     renderer = mindar.renderer; pripravRenderer();
-    kotva = mindar.addAnchor(0);
+    kotva = mindar.addAnchor(0); ustal = plynulaPoloha(kotva);
     const papier = new THREE.Mesh(new THREE.PlaneGeometry(1.129, 1.597), new THREE.MeshBasicMaterial({ color: 0xf4f1ea, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: 0.8, depthWrite: false, depthTest: false })); papier.position.y = -0.106; papier.renderOrder = -1; kotva.group.add(papier);
     mindar.scene.add(svetla());
     kotva.onTargetFound = () => { $("#mier").hidden = true; viditelny = true; window.__najdene = true; if (novyPapier) { novyPapier = false; svet.updateWorldMatrix(true, false); nastav(domov); } };
@@ -379,7 +380,7 @@ function rozloz(kam) {
   b.forEach(([x, y], i) => { const e = bodyEl[i], ok = viditelny && x > 16 && x < innerWidth - 16 && y > 70 && y < innerHeight - 60; e.style.visibility = ok ? "visible" : "hidden"; if (ok) e.style.transform = `translate(${x}px,${y}px)`; });
 }
 function slucka(t) {
-  const dt = Math.min(0.1, (t - cas0) / 1000 || 0.016); cas0 = t; fps += (1 / dt - fps) * 0.05;
+  const dt = Math.min(0.1, (t - cas0) / 1000 || 0.016); cas0 = t; if (ustal && rezim === "ar") ustal(dt); fps += (1 / dt - fps) * 0.05;
   if (viditelny) for (const b of [...behy]) { b.t += dt * 1000; const u = Math.min(1, b.t / b.ms); b.f(u); if (u >= 1) { behy.delete(b); b.ok(); } }   // bez papiera sa dej zastaví
   const f = 1 - Math.exp(-dt * rychlost); P.ciel.lerp(C.ciel, f); P.sirka += (C.sirka / zoom - P.sirka) * f; P.yaw += (C.yaw - P.yaw) * f; P.sklon += (C.sklon - P.sklon) * f;
   posunY += (posunCiel * 2 * kamStol.position.z * Math.tan(THREE.MathUtils.degToRad(15)) * 0.9 - posunY) * f;

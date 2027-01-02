@@ -1,6 +1,6 @@
 {
  "nazov": "Páka",
- "verzia": "6",
+ "verzia": "7",
  "uvod": "Vyfarbi obrázky. Potom na ne namier telefón a pozri, ako páka pomáha zdvihnúť ťažkú debnu!",
  "paticka": "Objav v EDU",
  "farby": {
@@ -51,9 +51,6 @@
   "hlaska": "Namier kameru na obrázok s pákami",
   "najdene": "Pozri, ako pračlovek zdvihol balvan! Potom ťukni na Ďalšia páka."
  },
- "stabilizacia": { "plynule": true },
- "sledovanie": { "jemne": true, "zhoda": 0.7 },
- "missTolerance": 30,
  "kameraHD": false,
  "zvuky": {
   "rozpravanie": "uvod.mp3",

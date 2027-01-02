@@ -56,6 +56,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MindARThree } from "./lib/mindar-image-three.prod.js?v=2";
+import { plynulaPoloha, presneSledovanie, FILTER_VYP } from "./lib/ustalenie.js?v=1";
 // vyššie rozlíšenie kamery => ostrejšie načítaná kresba (MindAR inak berie predvolené, často 640×480)
 window.__mindarVideo = { width: { ideal: 1280 }, height: { ideal: 960 } };
 
@@ -63,7 +64,7 @@ const $ = (s) => document.querySelector(s);
 const BASE = "./minca/";
 // Verzia stránky. Ak telefón drží v pamäti staršiu stránku, sám si načíta novú
 // (inak by starý súbor markera nepoznal novo vytlačený pracovný list).
-const VERZIA = "18";
+const VERZIA = "19";
 
 // ---------------- zväčšenie animácie: tlačidlá +/− vľavo a dvoma prstami (zväčšuje sa animácia, nie stránka) ----------------
 function pripojZoom(nastav) {
@@ -317,9 +318,9 @@ function pripravSnimanie(renderer, video) {
   }
 
   // vráti stav: 0..1 = priebeh načítania, 1 = hotovo
-  function krok(kotvaGroup, camera, kontajner) {
+  function krok(kotvaGroup, camera, kontajner, presna = kotvaGroup) {   // presna = nevyhladená poloha na odčítanie kresby
     if (!video.videoWidth || pocet >= POTREBNE_SNIMKY) return Math.min(1, pocet / POTREBNE_SNIMKY);
-    kotvaGroup.updateMatrixWorld(true);
+    kotvaGroup.updateMatrixWorld(true); presna.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     const cw = kontajner.clientWidth, ch = kontajner.clientHeight;
     // 1) je telefón v pokoji? porovnáme polohu rohov mince na obrazovke s minulou snímkou
@@ -337,7 +338,7 @@ function pripravSnimanie(renderer, video) {
     const dw = parseFloat(video.style.width) || cw, dh = parseFloat(video.style.height) || ch;
     const posM = mriezka.attributes.position, q = [0, 0];
     for (let i = 0; i < uv.count; i++) {
-      naObrazovku(kotvaGroup, camera, cw, ch, (posM.getX(i) + 1) / 2, (posM.getY(i) + 1) / 2, q);
+      naObrazovku(presna, camera, cw, ch, (posM.getX(i) + 1) / 2, (posM.getY(i) + 1) / 2, q);
       uv.setXY(i, (q[0] - left) / dw, 1 - (q[1] - top) / dh);
     }
     uv.needsUpdate = true;
@@ -377,10 +378,11 @@ async function start() {
   try {
     const nacitanieZvuku = nacitanie.cast(actx ? nacitajZvuk().catch((e) => console.error(e)) : null);
     nacitanie.cast(nacitanieLoga);
+    presneSledovanie();
     const mindar = new MindARThree({
       container: $("#ar"), imageTargetSrc: BASE + "targets.mind?v=" + VERZIA,
       uiLoading: "no", uiScanning: "no", uiError: "no",
-      filterMinCF: 0.0005, filterBeta: 0.01,
+      ...FILTER_VYP, missTolerance: 30,
     });
     const { renderer, scene, camera } = mindar;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -391,7 +393,7 @@ async function start() {
     svetlo.position.set(0.4, 0.6, 1);
     scene.add(svetlo);
 
-    const kotva = mindar.addAnchor(0);
+    const kotva = mindar.addAnchor(0), ustal = plynulaPoloha(kotva);
     await nacitanie.cast(mindar.start());
     const snimanie = pripravSnimanie(renderer, mindar.video);
     await nacitanieLoga;
@@ -428,9 +430,10 @@ async function start() {
     const naklon = pripojNaklon(); window.__naklon = naklon;      // potiahnutím prsta hore/dole sa minca nakloní
     renderer.setAnimationLoop(() => {
       const dt = Math.min(hodiny.getDelta(), 0.1), t = hodiny.elapsedTime;
+      ustal(dt);
       if (viditelna) {
         odNajdenia += dt;
-        const stav = snimanie.krok(kotva.group, camera, $("#ar"));
+        const stav = snimanie.krok(kotva.group, camera, $("#ar"), ustal.presna);
         if (stav === -1) hint.textContent = "Priblíž telefón bližšie k minci";
         else if (stav < 1) hint.textContent = stav === 0 ? "Drž telefón chvíľu pokojne – načítavam tvoju kresbu…" : `Načítavam tvoju kresbu… ${Math.round(stav * 100)} %`;
         else if (!hotovo) { hotovo = true; hint.textContent = "Tvoja minca ožila! Pozri sa aj na jej rub."; $("#znovaKresba").hidden = false; }
